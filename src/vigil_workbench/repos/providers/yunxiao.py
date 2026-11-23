@@ -190,6 +190,11 @@ def _is_default_branch(item: dict[str, Any]) -> bool:
 class YunxiaoProvider(BaseProvider):
     name: RepoProviderName = "yunxiao"
 
+    def __init__(self, ref: RepositoryRef, token: str, **kwargs: object) -> None:
+        super().__init__(ref, token, **kwargs)  # type: ignore[arg-type]
+        # 惰性解析的数字仓库 ID 缓存；None 表示尚未解析或标识已是数字。
+        self._numeric_id: str | None = None
+
     def _auth_headers(self, token: str) -> dict[str, str]:
         return {"x-yunxiao-token": token}
 
@@ -206,6 +211,24 @@ class YunxiaoProvider(BaseProvider):
         if not repo_id:
             raise ValueError("云效仓库引用缺少 repo_id。")
         return f"{self._repo_base()}/{quote(repo_id, safe='')}"
+
+    async def _resolved_repo_path(self, repo: RepositoryRef) -> str:
+        """子接口路径；标识不是纯数字时先换数字 ID（2026-11-23 真机验证）。
+
+        云效 GetRepository / ListCommits / ListFiles 接受路径标识，但
+        ListBranches / ListTags 只认数字 ID，路径标识会 403
+        "SYSTEM_FORBIDDEN_ERROR"。GetRepository 的响应自带数字 ID，在
+        这里缓存一次，后续子接口复用，不增加额外请求。
+        """
+        raw = repo.repo_id or repo.repo_name
+        if raw is not None and raw.isdigit():
+            self._numeric_id = raw
+            return self._repo_path(repo)
+        if self._numeric_id is not None:
+            return f"{self._repo_base()}/{self._numeric_id}"
+        summary = await self.get_repository(repo)
+        self._numeric_id = summary.repo_id
+        return f"{self._repo_base()}/{quote(self._numeric_id, safe='')}"
 
     async def list_repositories(
         self, *, search: str | None, cursor: str | None, limit: int
@@ -228,7 +251,11 @@ class YunxiaoProvider(BaseProvider):
 
     async def get_repository(self, repo: RepositoryRef) -> RepositorySummary:
         payload, _ = await self._get_json(self._repo_path(repo))
-        return _repo_summary(_object(payload))
+        summary = _repo_summary(_object(payload))
+        # 详情响应自带数字 ID，播种缓存供后续子接口复用。
+        if summary.repo_id.isdigit():
+            self._numeric_id = summary.repo_id
+        return summary
 
     async def list_branches(
         self,
@@ -240,7 +267,7 @@ class YunxiaoProvider(BaseProvider):
     ) -> Page[BranchSummary]:
         page = _cursor_page(cursor)
         payload, response = await self._get_json(
-            f"{self._repo_path(repo)}/branches",
+            f"{await self._resolved_repo_path(repo)}/branches",
             params={"page": page, "perPage": _clamp_limit(limit), "search": search},
         )
         branches: list[BranchSummary] = []
@@ -276,7 +303,7 @@ class YunxiaoProvider(BaseProvider):
     ) -> Page[CommitSummary]:
         page = _cursor_page(cursor)
         payload, response = await self._get_json(
-            f"{self._repo_path(repo)}/commits",
+            f"{await self._resolved_repo_path(repo)}/commits",
             params={
                 "refName": ref,
                 "page": page,
@@ -322,7 +349,7 @@ class YunxiaoProvider(BaseProvider):
         limit: int,
     ) -> TreePage:
         payload, _ = await self._get_json(
-            f"{self._repo_path(repo)}/files/tree",
+            f"{await self._resolved_repo_path(repo)}/files/tree",
             params={"path": path, "ref": ref, "type": "DIRECT"},
         )
         entries: list[TreeEntry] = []
@@ -356,7 +383,7 @@ class YunxiaoProvider(BaseProvider):
         # 保留 `/` 会 404，`%2F` 才 200（2026-11-21 实测 jialeshop-core/pom.xml）。
         encoded = quote(path, safe="")
         payload, _ = await self._get_json(
-            f"{self._repo_path(repo)}/files/{encoded}",
+            f"{await self._resolved_repo_path(repo)}/files/{encoded}",
             params={"ref": ref},
         )
         item = _object(payload)
