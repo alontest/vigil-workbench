@@ -132,10 +132,10 @@ def test_tc301_migration_0009_schema_and_downgrade(tmp_path) -> None:  # noqa: A
     url = _url(tmp_path)
     _upgrade(url)
 
-    assert ScriptDirectory.from_config(_config(url)).get_heads() == ["0009"]
+    assert ScriptDirectory.from_config(_config(url)).get_heads() == ["0010"]
 
     up = asyncio.run(_snapshot(url))
-    assert up["version"] == "0009"
+    assert up["version"] == "0010"
     assert PREV_TABLES <= up["tables"]
     assert TC_LOOP_TABLES <= up["tables"]
 
@@ -189,7 +189,7 @@ def test_tc301_migration_0009_schema_and_downgrade(tmp_path) -> None:  # noqa: A
 
     command.upgrade(_config(url), "head")
     again = asyncio.run(_snapshot(url))
-    assert again["version"] == "0009"
+    assert again["version"] == "0010"
     assert TC_LOOP_TABLES <= again["tables"]
 
 

@@ -18,6 +18,7 @@ from vigil_workbench.repos.types import (
     BranchSummary,
     CommitSummary,
     FileContent,
+    OrganizationSummary,
     Page,
     ProviderError,
     RepoProviderName,
@@ -229,6 +230,23 @@ class YunxiaoProvider(BaseProvider):
         summary = await self.get_repository(repo)
         self._numeric_id = summary.repo_id
         return f"{self._repo_base()}/{quote(self._numeric_id, safe='')}"
+
+    async def list_organizations(self) -> tuple[OrganizationSummary, ...]:
+        """用当前令牌查询所属组织列表（GET /oapi/v1/platform/organizations）。"""
+        payload, _ = await self._get_json("/oapi/v1/platform/organizations")
+        organizations: list[OrganizationSummary] = []
+        for item in _list(payload):
+            org_id = _required(item, "id", "organizationId")
+            name = _first_text(item, "name", "organizationName") or org_id
+            description = _first_text(item, "description")
+            organizations.append(
+                OrganizationSummary(
+                    org_id=org_id,
+                    name=name,
+                    description=description,
+                )
+            )
+        return tuple(organizations)
 
     async def list_repositories(
         self, *, search: str | None, cursor: str | None, limit: int

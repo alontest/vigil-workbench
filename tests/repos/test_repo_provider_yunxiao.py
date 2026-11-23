@@ -399,6 +399,37 @@ async def test_tc234_yunxiao_invalid_json_is_invalid_response() -> None:
     assert "<html>" not in str(info.value)
 
 
+async def test_tc258_yunxiao_list_organizations_without_org_id() -> None:
+    captured: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request.url.path)
+        assert request.headers["x-yunxiao-token"] == "yx_test_token_value"
+        return httpx.Response(
+            200,
+            json=[
+                {"id": "67eba6f1eede38943821ee2c", "name": "家乐在线", "description": ""},
+                {
+                    "id": "691bd13de6c3e0425dbdc7ee",
+                    "name": "家乐在线商城",
+                    "description": "电商研发",
+                },
+            ],
+        )
+
+    provider = _provider(handler, ref=_ref(org_id=None))
+    orgs = await provider.list_organizations()
+    await provider.aclose()
+
+    assert captured == ["/oapi/v1/platform/organizations"]
+    assert len(orgs) == 2
+    assert orgs[0].org_id == "67eba6f1eede38943821ee2c"
+    assert orgs[0].name == "家乐在线"
+    assert orgs[1].org_id == "691bd13de6c3e0425dbdc7ee"
+    assert orgs[1].name == "家乐在线商城"
+    assert orgs[1].description == "电商研发"
+
+
 async def test_tc214_yunxiao_never_invents_token_expiry() -> None:
     # Arrange
     provider = _provider(lambda request: httpx.Response(200, json=REPO_ITEM))

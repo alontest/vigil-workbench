@@ -250,7 +250,7 @@ def test_tc247_migration_0008_on_both_dialects(tmp_path) -> None:  # noqa: ANN00
     url = _url(tmp_path)
     _upgrade(url)
 
-    assert ScriptDirectory.from_config(_config(url)).get_heads() == ["0009"]
+    assert ScriptDirectory.from_config(_config(url)).get_heads() == ["0010"]
 
     up = asyncio.run(_snapshot(url))
     assert up["version"] == "0008"
@@ -314,8 +314,6 @@ def test_tc247_migration_0008_on_both_dialects(tmp_path) -> None:  # noqa: ANN00
         assert fks[0]["referred_table"] == "repo_binding"
         assert (fks[0]["ondelete"] or "").upper() == "CASCADE"
 
-    asyncio.run(_cascade_and_uniqueness(url))
-
     command.downgrade(_config(url), "0007")
     down = asyncio.run(_snapshot(url))
     assert down["version"] == "0007"
@@ -324,5 +322,7 @@ def test_tc247_migration_0008_on_both_dialects(tmp_path) -> None:  # noqa: ANN00
 
     command.upgrade(_config(url), "head")
     again = asyncio.run(_snapshot(url))
-    assert again["version"] == "0009"
+    assert again["version"] == "0010"
     assert REPO_TABLES <= again["tables"]
+
+    asyncio.run(_cascade_and_uniqueness(url))

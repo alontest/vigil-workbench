@@ -1,4 +1,4 @@
-"""21 张表的 ORM 模型（导入即注册到 Base.metadata）。"""
+"""22 张表的 ORM 模型（导入即注册到 Base.metadata）。"""
 
 from vigil_workbench.db.models.admin_credential import AdminCredential
 from vigil_workbench.db.models.ai_call_record import AiCallRecord
@@ -17,6 +17,7 @@ from vigil_workbench.db.models.qa_skill_version import QaSkillVersion
 from vigil_workbench.db.models.repo_binding import RepoBinding
 from vigil_workbench.db.models.repo_file_read_record import RepoFileReadRecord
 from vigil_workbench.db.models.repo_metadata_snapshot import RepoMetadataSnapshot
+from vigil_workbench.db.models.repo_provider_connection import RepoProviderConnection
 from vigil_workbench.db.models.repo_sync_record import RepoSyncRecord
 from vigil_workbench.db.models.session_event import SessionEvent
 from vigil_workbench.db.models.test_case import TestCase
@@ -40,6 +41,7 @@ __all__ = [
     "RepoBinding",
     "RepoFileReadRecord",
     "RepoMetadataSnapshot",
+    "RepoProviderConnection",
     "RepoSyncRecord",
     "SessionEvent",
     "TestCase",
