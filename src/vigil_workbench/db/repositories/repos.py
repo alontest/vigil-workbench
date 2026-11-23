@@ -119,6 +119,7 @@ class RepoRepository:
             update(RepoBinding)
             .where(RepoBinding.binding_id == binding_id)
             .values(
+                connection_id=None,
                 token_ciphertext=ciphertext,
                 token_masked=masked,
                 updated_at=now or utcnow(),
@@ -136,6 +137,7 @@ class RepoRepository:
             .values(
                 status="revoked",
                 active_flag=None,
+                connection_id=None,
                 token_ciphertext=None,
                 token_masked=None,
                 revoked_at=moment,

@@ -29,8 +29,12 @@ from vigil_workbench.services.repos.binding_service import (
     validate_connection_inputs,
     validate_token,
 )
-from vigil_workbench.repos.errors import RepoValidationError
-from vigil_workbench.repos.validation import validate_provider
+from vigil_workbench.repos.errors import RepoDomainError, RepoValidationError
+from vigil_workbench.repos.validation import parse_repo_identifier, validate_provider
+from vigil_workbench.services.repos.connection_service import (
+    require_connection,
+    resolve_binding_ciphertext,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -113,7 +117,7 @@ async def test_saved(
     async with get_sessionmaker()() as db:
         row = await require_active_binding(db, binding_id)
         ref = repository_ref(row)
-        ciphertext = row.token_ciphertext
+        ciphertext = await resolve_binding_ciphertext(db, row)
 
     tested_at = utcnow()
     try:
@@ -145,23 +149,49 @@ async def test_saved(
 
 async def test_unsaved(
     *,
-    provider: str,
+    provider: str | None = None,
     repo_identifier: str,
-    org_id: str | None,
-    api_base_url: str | None,
-    token: str,
+    org_id: str | None = None,
+    api_base_url: str | None = None,
+    token: str | None = None,
+    connection_id: str | None = None,
     timeout: float = REPO_CONNECT_TIMEOUT_SECONDS,
 ) -> dict[str, object]:
-    """表单值直接测试：不开会话、不写任何行。"""
-    ref = validate_connection_inputs(
-        provider=provider,
-        repo_identifier=repo_identifier,
-        org_id=org_id,
-        api_base_url=api_base_url,
-        token=token,
-    )
+    """表单值直接测试：不写任何绑定行；支持引用已保存平台连接。"""
     tested_at = utcnow()
-    provider_client = build_provider(ref, token, timeout=timeout)
+    if connection_id:
+        async with get_sessionmaker()() as db:
+            conn = await require_connection(db, connection_id)
+            identifier = parse_repo_identifier(conn.provider, repo_identifier)
+            ref = RepositoryRef(
+                provider=conn.provider,  # type: ignore[arg-type]
+                repo_id=identifier.repo_id,
+                repo_name=identifier.repo_name,
+                api_base_url=conn.api_base_url,
+                org_id=conn.org_id,
+                owner=identifier.owner,
+            )
+            ciphertext = conn.token_ciphertext
+        try:
+            effective_token = decrypt_token(ciphertext, key=repo_token_key())
+        except CredentialUnavailable:
+            return _payload(
+                _Probe("auth-error", ProviderError("auth").message),
+                binding_status=None,
+                tested_at=tested_at,
+            )
+    else:
+        ref = validate_connection_inputs(
+            provider=provider or "",
+            repo_identifier=repo_identifier,
+            org_id=org_id,
+            api_base_url=api_base_url,
+            token=token or "",
+        )
+        assert token is not None
+        effective_token = token
+
+    provider_client = build_provider(ref, effective_token, timeout=timeout)
     try:
         async with asyncio.timeout(timeout):
             summary = await provider_client.get_repository(ref)

@@ -27,6 +27,9 @@ from vigil_workbench.services.repos.binding_service import (
     repo_token_key,
     require_active_binding,
 )
+from vigil_workbench.services.repos.connection_service import (
+    resolve_binding_ciphertext,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +55,7 @@ async def load_live_binding(binding_id: str) -> LiveBinding:
     """404 ``binding_not_found`` / 409 ``binding_revoked``。"""
     async with get_sessionmaker()() as db:
         row = await require_active_binding(db, binding_id)
+        ciphertext = await resolve_binding_ciphertext(db, row)
         return LiveBinding(
             binding_id=row.binding_id,
             provider=row.provider,
@@ -59,7 +63,7 @@ async def load_live_binding(binding_id: str) -> LiveBinding:
             repo_name=row.repo_name,
             metadata_synced=row.last_sync_success_at is not None,
             ref=repository_ref(row),
-            token_ciphertext=row.token_ciphertext,
+            token_ciphertext=ciphertext,
         )
 
 

@@ -18,6 +18,7 @@ from vigil_workbench.api.v1 import (
     providers,
     repo_bindings,
     repo_browse,
+    repo_connections,
     sessions,
     skills,
     test_cases,
@@ -35,6 +36,7 @@ api_router.include_router(calls.router)
 api_router.include_router(knowledge_bases.router)
 api_router.include_router(knowledge_entries.router)
 api_router.include_router(knowledge_injection.router)
+api_router.include_router(repo_connections.router)
 api_router.include_router(repo_bindings.router)
 api_router.include_router(repo_browse.router)
 api_router.include_router(skills.router)

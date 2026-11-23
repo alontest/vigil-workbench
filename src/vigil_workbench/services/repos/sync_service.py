@@ -45,6 +45,9 @@ from vigil_workbench.services.repos.binding_service import (
     repo_token_key,
     require_binding,
 )
+from vigil_workbench.services.repos.connection_service import (
+    resolve_binding_ciphertext,
+)
 from vigil_workbench.services.repos.serializers import (
     serialize_sync_binding,
     serialize_sync_record,
@@ -148,7 +151,8 @@ async def claim_and_start(
                     {"bindingId": binding_id, "provider": row.provider}
                 ),
             )
-        return record.sync_id, repository_ref(row), row.token_ciphertext
+        ciphertext = await resolve_binding_ciphertext(db, row)
+        return record.sync_id, repository_ref(row), ciphertext
 
 
 async def _fetch_branches(

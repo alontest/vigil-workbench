@@ -60,6 +60,7 @@ async def create_repo_binding(
 ) -> dict[str, object]:
     return await binding_service.create_binding(
         project_id=project_id,
+        connection_id=payload.connection_id,
         provider=payload.provider,
         repo_identifier=payload.repo_identifier,
         org_id=payload.org_id,
@@ -87,6 +88,7 @@ async def test_connection_unsaved(
     payload: RepoConnectionTest,
 ) -> dict[str, object]:
     result = await connectivity_service.test_unsaved(
+        connection_id=payload.connection_id,
         provider=payload.provider,
         repo_identifier=payload.repo_identifier,
         org_id=payload.org_id,
