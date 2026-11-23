@@ -6,11 +6,14 @@ import { isApiError } from "../../../lib/api/errors";
 import type {
   RepoBindingCreateInput,
   RepoBindingSummary,
+  RepoDiscoverItem,
   RepoProvider,
 } from "../api/types";
 import { DEFAULT_API_BASE_URL, PROVIDER_LABELS } from "../api/types";
+import { useDiscoverRepos } from "../hooks/useDiscoverRepos";
 import { useCreateRepoBinding } from "../hooks/useRepoBindings";
 import { useTestRepoConnection } from "../hooks/useRepoConnectionTest";
+import { parseRepoUrl } from "../lib/parseRepoUrl";
 import styles from "./repo.module.css";
 import { ProviderSegmented } from "./ProviderSegmented";
 import { RepoPermissionHint } from "./RepoPermissionHint";
@@ -46,6 +49,12 @@ function toDraft(initial?: RepoBindingSummary): Draft {
   };
 }
 
+const DISCOVER_FAILURE_LABELS: Record<string, string> = {
+  "auth-error": "令牌无效",
+  "permission-denied": "无权访问该组织",
+  unreachable: "无法连接",
+};
+
 export function RepoBindingForm({
   projectId,
   open,
@@ -58,11 +67,41 @@ export function RepoBindingForm({
   const [last, setLast] = useState<RepoTestSnapshot | null>(null);
   const [stale, setStale] = useState(false);
   const [generalError, setGeneralError] = useState<string | null>(null);
+  const [discoverOpen, setDiscoverOpen] = useState(false);
+  const [discoverItems, setDiscoverItems] = useState<RepoDiscoverItem[]>([]);
+  const [discoverError, setDiscoverError] = useState<string | null>(null);
   const test = useTestRepoConnection();
   const create = useCreateRepoBinding(projectId);
+  const discover = useDiscoverRepos();
 
   if (!open) {
     return null;
+  }
+
+  /** 粘贴 URL 时自动拆出组织 ID 与仓库标识；无法识别则保留原样。 */
+  function changeRepoIdentifier(value: string) {
+    const looksLikeUrl =
+      value.trimStart().startsWith("http") ||
+      value.includes("codeup.aliyun.com") ||
+      value.includes("github.com");
+    if (looksLikeUrl) {
+      const parsed = parseRepoUrl(draft.provider, value);
+      if (parsed) {
+        setDraft((current) => ({
+          ...current,
+          repoIdentifier: parsed.repoIdentifier,
+          ...(draft.provider === "yunxiao"
+            ? { orgId: parsed.orgId }
+            : undefined),
+        }));
+        setGeneralError(null);
+        if (last) {
+          setStale(true);
+        }
+        return;
+      }
+    }
+    patch("repoIdentifier", value);
   }
 
   function patch<K extends keyof Draft>(key: K, value: Draft[K]) {
@@ -175,6 +214,29 @@ export function RepoBindingForm({
   }
 
   const github = draft.provider === "github";
+
+  async function onBrowse() {
+    setDiscoverError(null);
+    try {
+      const result = await discover.mutateAsync({
+        provider: draft.provider,
+        orgId: draft.orgId.trim() || null,
+        apiBaseUrl: draft.apiBaseUrl.trim() || null,
+        token: draft.token,
+      });
+      if (result.result === "success") {
+        setDiscoverItems(result.items);
+        setDiscoverOpen(true);
+      } else {
+        setDiscoverError(
+          DISCOVER_FAILURE_LABELS[result.result] ?? result.message,
+        );
+      }
+    } catch {
+      setDiscoverError("浏览仓库失败，请重试。");
+    }
+  }
+
   return (
     <div className={styles.formCard} data-testid="binding-form">
       <div className={styles.sectionHead}>
@@ -201,25 +263,76 @@ export function RepoBindingForm({
         error={errors.repoIdentifier}
         hint={
           github
-            ? "GitHub：owner/repo"
-            : "云效：组织 ID 必填；仓库标识填 group/repo 全路径或数字仓库 ID"
+            ? "GitHub：owner/repo，可直接粘贴仓库 URL"
+            : "云效：组织 ID 必填；仓库标识填 group/repo 全路径或数字仓库 ID，可直接粘贴仓库 URL 自动填充"
         }
       >
         <Input
           value={draft.repoIdentifier}
-          onChange={(event) => patch("repoIdentifier", event.target.value)}
+          onChange={(event) => changeRepoIdentifier(event.target.value)}
           placeholder={github ? "如 owner/repo" : "如 pay-group/pay-api"}
         />
       </FormField>
 
       {github ? null : (
-        <FormField label="组织 ID" required error={errors.orgId}>
-          <Input
-            value={draft.orgId}
-            onChange={(event) => patch("orgId", event.target.value)}
-          />
-        </FormField>
+        <>
+          <FormField label="组织 ID" required error={errors.orgId}>
+            <Input
+              value={draft.orgId}
+              onChange={(event) => patch("orgId", event.target.value)}
+            />
+          </FormField>
+          <div>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => void onBrowse()}
+              loading={discover.isPending}
+              disabled={discover.isPending || create.isPending}
+            >
+              浏览组织仓库
+            </Button>
+          </div>
+        </>
       )}
+
+      {discoverError ? (
+        <p className={styles.bannerError} role="alert">
+          {discoverError}
+        </p>
+      ) : null}
+
+      {discoverOpen && discoverItems.length > 0 ? (
+        <div
+          className={styles.browseList}
+          data-testid="discover-results"
+          role="listbox"
+          aria-label="组织仓库列表"
+        >
+          {discoverItems.map((item) => (
+            <button
+              key={item.repoIdentifier}
+              type="button"
+              role="option"
+              aria-selected={draft.repoIdentifier === item.repoIdentifier}
+              className={styles.browseItem}
+              onClick={() => {
+                patch("repoIdentifier", item.repoIdentifier);
+                setDiscoverOpen(false);
+              }}
+            >
+              <span className={styles.browseName}>
+                {item.pathWithNamespace}
+              </span>
+              {item.defaultBranch ? (
+                <span className={styles.browseBranch}>
+                  默认分支 {item.defaultBranch}
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <FormField
         label="API 域名"

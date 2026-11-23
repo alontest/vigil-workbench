@@ -9,6 +9,8 @@ import type {
   RepoBindingSummary,
   RepoConnectionTestInput,
   RepoConnectionTestResponse,
+  RepoDiscoverInput,
+  RepoDiscoverResponse,
   RepoFileContent,
   RepositorySummary,
   RepoSyncRecord,
@@ -65,6 +67,15 @@ export function testUnsavedConnection(
   input: RepoConnectionTestInput,
 ): Promise<RepoConnectionTestResponse> {
   return apiFetch<RepoConnectionTestResponse>("/repo-bindings/test-connection", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function discoverRepos(
+  input: RepoDiscoverInput,
+): Promise<RepoDiscoverResponse> {
+  return apiFetch<RepoDiscoverResponse>("/repo-bindings/discover", {
     method: "POST",
     body: JSON.stringify(input),
   });

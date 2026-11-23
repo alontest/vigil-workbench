@@ -100,6 +100,35 @@ export interface RepoConnectionTestResponse {
   bindingStatus: RepoBindingStatus | null;
 }
 
+export interface RepoDiscoverItem {
+  repoIdentifier: string;
+  pathWithNamespace: string;
+  displayName: string;
+  defaultBranch: string | null;
+  webUrl: string | null;
+}
+
+export type RepoDiscoverResponse =
+  | {
+      result: "success";
+      items: RepoDiscoverItem[];
+      total: number | null;
+      truncated: boolean;
+      testedAt: string;
+    }
+  | {
+      result: Exclude<RepoTestResult, "success">;
+      message: string;
+    };
+
+export interface RepoDiscoverInput {
+  provider: RepoProvider;
+  orgId?: string | null;
+  apiBaseUrl?: string | null;
+  token: string;
+  search?: string | null;
+}
+
 export interface RepoSyncRecord {
   syncId: string;
   bindingId: string;
