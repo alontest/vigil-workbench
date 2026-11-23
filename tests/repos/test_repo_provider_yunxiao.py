@@ -42,6 +42,75 @@ REPO_ITEM = {
 }
 
 
+async def test_tc208_yunxiao_path_identifier_resolves_to_numeric_for_subresources() -> None:
+    """绑定填路径标识时，子接口必须落在数字 ID 路径上（2026-11-23 真机验证）。
+
+    云效 ListBranches 只认数字仓库 ID：用路径标识 QA/xxx 直接拼 URL 会
+    403 "SYSTEM_FORBIDDEN_ERROR 访问的资源无权限"，而 GetRepository /
+    ListCommits 恰好接受路径，测试连接全绿掩盖了问题。适配器必须在
+    标识不是数字时先取仓库详情换数字 ID。
+    """
+    detail_calls: list[str] = []
+    branch_calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        # 用 raw_path 去 query 后比较：httpx 的 url.path 会把 %2F 解码成 /，
+        # 掩盖线上真实编码；raw_path 含 query，需切掉。
+        path = request.url.raw_path.decode().split("?")[0]
+        if path == f"{CENTER_BASE}/QA%2Fpath%2Frepo":
+            detail_calls.append(path)
+            return httpx.Response(200, json=REPO_ITEM)
+        if path == f"{CENTER_BASE}/QA%2Fpath%2Frepo/branches":
+            branch_calls.append(path)
+            return httpx.Response(403, json={"errorCode": "SYSTEM_FORBIDDEN_ERROR"})
+        # 数字 ID 仓库：详情与分支都可访问（真实行为）
+        if path == f"{CENTER_BASE}/67890":
+            detail_calls.append(path)
+            return httpx.Response(200, json=REPO_ITEM)
+        if path == f"{CENTER_BASE}/67890/branches":
+            branch_calls.append(path)
+            return httpx.Response(
+                200,
+                json={"result": [{"name": "master", "isDefault": True, "commit": {"id": "s1"}}]},
+                headers={"x-total-pages": "1"},
+            )
+        raise AssertionError(f"未预期的路径：{path}")
+
+    ref = _ref(repo_id="QA/path/repo", repo_name="QA/path/repo")
+    provider = _provider(handler, ref)
+
+    branches = await provider.list_branches(ref, search=None, cursor=None, limit=20)
+    await provider.aclose()
+
+    # 断言使用者可观察的行为：分支拉取成功，且请求落在数字 ID 上
+    assert [b.name for b in branches.items] == ["master"]
+    assert branch_calls == [f"{CENTER_BASE}/67890/branches"]
+    # 详情只被调了一次（解析数字 ID），不是每个子接口各调一次
+    assert detail_calls == [f"{CENTER_BASE}/QA%2Fpath%2Frepo"]
+
+
+async def test_tc208_yunxiao_numeric_identifier_skips_resolution() -> None:
+    """标识已是数字时不引入额外详情请求，行为与旧版一致。"""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == f"{CENTER_BASE}/67890/branches":
+            return httpx.Response(
+                200,
+                json={"result": [{"name": "master", "isDefault": True, "commit": {"id": "s1"}}]},
+                headers={"x-total-pages": "1"},
+            )
+        raise AssertionError(f"未预期的路径：{path}")
+
+    ref = _ref()
+    provider = _provider(handler, ref)
+
+    branches = await provider.list_branches(ref, search=None, cursor=None, limit=20)
+    await provider.aclose()
+
+    assert [b.name for b in branches.items] == ["master"]
+
+
 async def test_tc208_yunxiao_six_methods_normalize_success() -> None:
     # Arrange
     requests: list[httpx.Request] = []
