@@ -28,3 +28,19 @@ class RepoConnectionTest(_CamelModel):
     org_id: str | None = None
     api_base_url: str | None = None
     token: str
+
+
+class RepoDiscoverInput(_CamelModel):
+    provider: str
+    org_id: str | None = None
+    api_base_url: str | None = None
+    token: str
+    search: str | None = None
+
+
+class RepoDiscoverItem(_CamelModel):
+    repo_identifier: str
+    path_with_namespace: str
+    display_name: str
+    default_branch: str | None = None
+    web_url: str | None = None
