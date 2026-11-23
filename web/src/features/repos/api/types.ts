@@ -53,6 +53,8 @@ export interface RepoBaseline {
 export interface RepoBindingSummary {
   bindingId: string;
   projectId: number;
+  connectionId?: string | null;
+  connectionName?: string | null;
   provider: RepoProvider;
   apiBaseUrl: string;
   orgId: string | null;
@@ -81,14 +83,90 @@ export interface RepoBindingSummary {
 }
 
 export interface RepoConnectionTestInput {
-  provider: RepoProvider;
+  connectionId?: string | null;
+  provider?: RepoProvider;
   repoIdentifier: string;
   orgId?: string | null;
   apiBaseUrl?: string | null;
+  token?: string;
+}
+
+export type RepoBindingCreateInput =
+  | {
+      connectionId: string;
+      repoIdentifier: string;
+    }
+  | {
+      provider: RepoProvider;
+      repoIdentifier: string;
+      orgId?: string | null;
+      apiBaseUrl?: string | null;
+      token: string;
+    };
+
+export type RepoConnectionStatus = "unverified" | "connected" | "token_invalid";
+
+export interface RepoConnectionSummary {
+  connectionId: string;
+  name: string;
+  provider: RepoProvider;
+  apiBaseUrl: string;
+  orgId: string | null;
+  orgName: string | null;
+  tokenMasked: string;
+  tokenExpiresAt: string | null;
+  status: RepoConnectionStatus;
+  activeBindingCount: number;
+  lastVerifiedAt: string | null;
+  lastVerifyResult: RepoTestResult | null;
+  lastVerifyMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RepoConnectionCreateInput {
+  name: string;
+  provider: RepoProvider;
+  apiBaseUrl?: string | null;
+  orgId?: string | null;
+  orgName?: string | null;
   token: string;
 }
 
-export interface RepoBindingCreateInput extends RepoConnectionTestInput {}
+export interface RepoConnectionUpdateInput {
+  name?: string;
+  apiBaseUrl?: string | null;
+  orgId?: string | null;
+  orgName?: string | null;
+  token?: string;
+}
+
+export interface RepoConnectionOrgItem {
+  orgId: string;
+  name: string;
+  description: string | null;
+}
+
+export type RepoConnectionProbeOrgsResponse =
+  | {
+      result: "success";
+      organizations: RepoConnectionOrgItem[];
+      testedAt: string;
+    }
+  | {
+      result: Exclude<RepoTestResult, "success">;
+      message: string;
+      testedAt: string;
+    };
+
+export interface RepoConnectionTestProbeResponse {
+  result: RepoTestResult;
+  message: string;
+  testedAt: string;
+  repoCountHint: number | null;
+  tokenExpiresAt: string | null;
+  connectionStatus?: RepoConnectionStatus;
+}
 
 export interface RepoConnectionTestResponse {
   result: RepoTestResult;

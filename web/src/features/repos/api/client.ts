@@ -7,8 +7,13 @@ import type {
   RepoBaselineDocument,
   RepoBindingCreateInput,
   RepoBindingSummary,
+  RepoConnectionCreateInput,
+  RepoConnectionProbeOrgsResponse,
+  RepoConnectionSummary,
   RepoConnectionTestInput,
+  RepoConnectionTestProbeResponse,
   RepoConnectionTestResponse,
+  RepoConnectionUpdateInput,
   RepoDiscoverInput,
   RepoDiscoverResponse,
   RepoFileContent,
@@ -17,6 +22,83 @@ import type {
   RepoSyncResponse,
   TreePage,
 } from "./types";
+
+export function listRepoConnections(
+  provider?: string,
+): Promise<{ items: RepoConnectionSummary[] }> {
+  return apiFetch<{ items: RepoConnectionSummary[] }>(
+    `/repo-connections${queryString({ provider })}`,
+  );
+}
+
+export function probeRepoConnectionOrgs(input: {
+  provider: "yunxiao";
+  apiBaseUrl?: string | null;
+  token: string;
+}): Promise<RepoConnectionProbeOrgsResponse> {
+  return apiFetch<RepoConnectionProbeOrgsResponse>(
+    "/repo-connections/probe-orgs",
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
+
+export function testUnsavedRepoConnection(input: {
+  provider: string;
+  apiBaseUrl?: string | null;
+  orgId?: string | null;
+  token: string;
+}): Promise<RepoConnectionTestProbeResponse> {
+  return apiFetch<RepoConnectionTestProbeResponse>("/repo-connections/test", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function createRepoConnection(
+  input: RepoConnectionCreateInput,
+): Promise<RepoConnectionSummary> {
+  return apiFetch<RepoConnectionSummary>("/repo-connections", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateRepoConnection(
+  connectionId: string,
+  input: RepoConnectionUpdateInput,
+): Promise<RepoConnectionSummary> {
+  return apiFetch<RepoConnectionSummary>(`/repo-connections/${connectionId}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export function testSavedRepoConnection(
+  connectionId: string,
+): Promise<RepoConnectionTestProbeResponse> {
+  return apiFetch<RepoConnectionTestProbeResponse>(
+    `/repo-connections/${connectionId}/test`,
+    { method: "POST" },
+  );
+}
+
+export function listConnectionRepos(
+  connectionId: string,
+  filters: { search?: string; limit?: number } = {},
+): Promise<RepoDiscoverResponse> {
+  return apiFetch<RepoDiscoverResponse>(
+    `/repo-connections/${connectionId}/repositories${queryString({
+      search: filters.search,
+      limit: filters.limit,
+    })}`,
+  );
+}
+
+export function deleteRepoConnection(connectionId: string): Promise<void> {
+  return apiFetch<void>(`/repo-connections/${connectionId}`, {
+    method: "DELETE",
+  });
+}
 
 export function listRepoBindings(
   projectId: number,

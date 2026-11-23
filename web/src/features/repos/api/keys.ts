@@ -1,5 +1,9 @@
 export const repoKeys = {
   all: ["repo"] as const,
+  connections: (provider?: string) =>
+    ["repo", "connections", provider ?? "all"] as const,
+  connectionRepos: (connectionId: string, search: string) =>
+    ["repo", "connection-repos", connectionId, search] as const,
   bindings: (projectId: number) => ["repo", "bindings", projectId] as const,
   binding: (bindingId: string) => ["repo", "binding", bindingId] as const,
   syncRecords: (bindingId: string, cursor: string | null = null) =>

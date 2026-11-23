@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { Button } from "../../../components/ui/Button";
 import { FormField } from "../../../components/ui/FormField";
 import { Input } from "../../../components/ui/Input";
@@ -12,8 +13,10 @@ import type {
 import { DEFAULT_API_BASE_URL, PROVIDER_LABELS } from "../api/types";
 import { useDiscoverRepos } from "../hooks/useDiscoverRepos";
 import { useCreateRepoBinding } from "../hooks/useRepoBindings";
+import { useRepoConnections } from "../hooks/useRepoConnections";
 import { useTestRepoConnection } from "../hooks/useRepoConnectionTest";
 import { parseRepoUrl } from "../lib/parseRepoUrl";
+import { ConnectionRepoPicker } from "./ConnectionRepoPicker";
 import styles from "./repo.module.css";
 import { ProviderSegmented } from "./ProviderSegmented";
 import { RepoPermissionHint } from "./RepoPermissionHint";
@@ -35,6 +38,7 @@ export interface RepoBindingFormProps {
   projectId: number;
   open: boolean;
   initial?: RepoBindingSummary;
+  existingBindings?: RepoBindingSummary[];
   onClose: () => void;
   onSaved: (binding: RepoBindingSummary) => void;
 }
@@ -59,6 +63,7 @@ export function RepoBindingForm({
   projectId,
   open,
   initial,
+  existingBindings = [],
   onClose,
   onSaved,
 }: RepoBindingFormProps) {
@@ -70,6 +75,10 @@ export function RepoBindingForm({
   const [discoverOpen, setDiscoverOpen] = useState(false);
   const [discoverItems, setDiscoverItems] = useState<RepoDiscoverItem[]>([]);
   const [discoverError, setDiscoverError] = useState<string | null>(null);
+  const [modeOverride, setModeOverride] = useState<
+    "connection" | "manual" | null
+  >(initial ? "manual" : null);
+  const connectionsQuery = useRepoConnections();
   const test = useTestRepoConnection();
   const create = useCreateRepoBinding(projectId);
   const discover = useDiscoverRepos();
@@ -77,6 +86,10 @@ export function RepoBindingForm({
   if (!open) {
     return null;
   }
+
+  const savedConnections = connectionsQuery.data?.items ?? [];
+  const activeMode: "connection" | "manual" =
+    modeOverride ?? (savedConnections.length > 0 ? "connection" : "manual");
 
   /** 粘贴 URL 时自动拆出组织 ID 与仓库标识；无法识别则保留原样。 */
   function changeRepoIdentifier(value: string) {
@@ -242,14 +255,62 @@ export function RepoBindingForm({
       <div className={styles.sectionHead}>
         <div>
           <h3 className={styles.formTitle}>添加仓库绑定</h3>
-          <p className={styles.muted}>先测试再保存；保存前测试不落库。</p>
+          <p className={styles.muted}>
+            {activeMode === "connection"
+              ? "从已配置的代码平台连接勾选仓库，无需重复填写令牌。"
+              : "先测试再保存；保存前测试不落库。"}
+          </p>
         </div>
         <Button type="button" variant="ghost" onClick={onClose}>
           关闭
         </Button>
       </div>
 
-      <FormField label="提供商" required error={errors.provider}>
+      {savedConnections.length > 0 ? (
+        <div
+          className={styles.segmented}
+          role="group"
+          aria-label="绑定方式"
+        >
+          <button
+            type="button"
+            className={
+              activeMode === "connection" ? styles.segmentActive : undefined
+            }
+            onClick={() => setModeOverride("connection")}
+          >
+            从已保存连接选择
+          </button>
+          <button
+            type="button"
+            className={
+              activeMode === "manual" ? styles.segmentActive : undefined
+            }
+            onClick={() => setModeOverride("manual")}
+          >
+            临时手填令牌
+          </button>
+        </div>
+      ) : (
+        <div className={styles.tipBar}>
+          <span className={styles.muted}>
+            不想每次粘贴令牌？先配一次云效或 GitHub 平台连接，以后直接勾选仓库。
+          </span>
+          <Link to="/repo-connections">去配置代码平台连接</Link>
+        </div>
+      )}
+
+      {activeMode === "connection" && savedConnections.length > 0 ? (
+        <ConnectionRepoPicker
+          projectId={projectId}
+          connections={savedConnections}
+          existingBindings={existingBindings}
+          onClose={onClose}
+          onSaved={onSaved}
+        />
+      ) : (
+        <>
+          <FormField label="提供商" required error={errors.provider}>
         <ProviderSegmented
           value={draft.provider}
           onChange={changeProvider}
@@ -391,6 +452,8 @@ export function RepoBindingForm({
           </Button>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

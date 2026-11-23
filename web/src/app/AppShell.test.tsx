@@ -49,6 +49,7 @@ describe("AppShell 顶栏面包屑", () => {
     ["/providers", ["治理与系统", "AI 提供商"]],
     ["/providers/p1/models", ["治理与系统", "AI 提供商", "模型绑定"]],
     ["/calls", ["治理与系统", "调用记录"]],
+    ["/repo-connections", ["治理与系统", "代码平台连接"]],
     ["/projects/1/repos/9", ["上下文与资产", "项目上下文", "代码仓库"]],
     ["/repos", ["上下文与资产", "代码仓库"]],
     ["/knowledge-bases/kb1/entries/BL-001", ["上下文与资产", "知识库", "条目详情"]],

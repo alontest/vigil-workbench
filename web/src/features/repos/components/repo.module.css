@@ -258,6 +258,59 @@
   min-width: 0;
 }
 
+.browseItemActive {
+  border-color: var(--color-primary);
+  background: var(--color-card);
+}
+
+.checkRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+  cursor: pointer;
+}
+
+.checkRowDisabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.checkRowLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.selectInput {
+  min-height: 36px;
+  padding: 0 var(--spacing-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-input);
+  color: var(--color-foreground);
+  font-size: var(--font-size-sm);
+  width: 100%;
+}
+
+.tipBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-card);
+  font-size: var(--font-size-sm);
+}
+
 .browseName {
   font-weight: 600;
   word-break: break-all;

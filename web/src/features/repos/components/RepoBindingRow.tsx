@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { Button } from "../../../components/ui/Button";
 import type { RepoBindingSummary } from "../api/types";
 import { PROVIDER_LABELS } from "../api/types";
@@ -37,6 +38,11 @@ export function RepoBindingRow({
           <span className={styles.providerTag}>
             {PROVIDER_LABELS[binding.provider]}
           </span>
+          {binding.connectionName ? (
+            <span className={styles.providerTag}>
+              连接 · {binding.connectionName}
+            </span>
+          ) : null}
           <span className={styles.mono}>{binding.repoName}</span>
           <RepoStatusBadge status={busy === "syncing" ? "syncing" : binding.status} />
           <TokenExpiryHint expiresAt={binding.tokenExpiresAt} />
@@ -92,13 +98,17 @@ export function RepoBindingRow({
         <Button type="button" variant="ghost" onClick={() => onBrowse(binding.bindingId)}>
           浏览
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => onUpdateToken(binding)}
-        >
-          更新令牌
-        </Button>
+        {binding.connectionId ? (
+          <Link to="/repo-connections">管理连接令牌</Link>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => onUpdateToken(binding)}
+          >
+            更新令牌
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"
