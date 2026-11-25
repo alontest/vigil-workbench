@@ -1,6 +1,6 @@
 # Interrupted call recovery
 
-When the service stops while an AI call is recorded as `running`, the next startup turns that record
+When Vigil · 鸮巡 stops while an AI call is recorded as `running`, the next startup turns that record
 into a terminal `failed(interrupted)` row with a matching `call` event, so a session never shows a call
 that is silently stuck forever.
 
@@ -23,7 +23,7 @@ that is silently stuck forever.
 
 Preconditions:
 
-- `verifyctl.sh doctor <run-id>` prints `OK` (the instance is up and migrated).
+- `verifyctl.sh doctor <run-id>` prints `OK` (the instance is up, migrated, and serving the built SPA).
 
 - **Reproduce the crash residue.** `verifyctl.sh seed-running <run-id>` prints
   `session_id=<n> call_id=<n>`; note both. Confirm the residue:

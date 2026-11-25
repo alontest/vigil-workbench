@@ -2,12 +2,17 @@
 # verifyctl — 启动 / 体检 / 驱动 / 停止一个隔离的 workbench 实例。
 #
 # 用法（在仓库任意位置执行）：
-#   .claude/skills/verify-workbench-service/verifyctl.sh start  <run-id>
-#   .claude/skills/verify-workbench-service/verifyctl.sh doctor <run-id>
-#   .claude/skills/verify-workbench-service/verifyctl.sh req    <run-id> <path> [curl args...]
-#   .claude/skills/verify-workbench-service/verifyctl.sh sql    <run-id> "<SQL>"
+#   .claude/skills/verify-workbench-service/verifyctl.sh start    <run-id>
+#   .claude/skills/verify-workbench-service/verifyctl.sh doctor   <run-id>
+#   .claude/skills/verify-workbench-service/verifyctl.sh login    <run-id>
+#   .claude/skills/verify-workbench-service/verifyctl.sh req      <run-id> <path> [curl args...]
+#   .claude/skills/verify-workbench-service/verifyctl.sh req-anon <run-id> <path> [curl args...]
+#   .claude/skills/verify-workbench-service/verifyctl.sh sql      <run-id> "<SQL>"
 #   .claude/skills/verify-workbench-service/verifyctl.sh seed-running <run-id>
-#   .claude/skills/verify-workbench-service/verifyctl.sh stop   <run-id>
+#   .claude/skills/verify-workbench-service/verifyctl.sh stop     <run-id>
+#
+# login 用 env.sh 里的管理员口令换取会话 Cookie，写入 <run-dir>/cookies.txt；
+# req 自动带上该 Cookie，req-anon 不带（用于验证未登录行为）。
 #
 # 状态目录：<repo>/.verify/run/<run-id>/      证据目录：<repo>/.verify/evidence/<run-id>/
 # 同一 run-id 再次 start 即“重启”，数据目录与端口保持不变。
@@ -17,7 +22,7 @@ set -euo pipefail
 CMD="${1:-}"
 RUN_ID="${2:-}"
 if [[ -z "$CMD" || -z "$RUN_ID" ]]; then
-  echo "usage: verifyctl.sh <start|doctor|req|sql|seed-running|stop> <run-id>" >&2
+  echo "usage: verifyctl.sh <start|doctor|login|req|req-anon|sql|seed-running|stop> <run-id>" >&2
   exit 64
 fi
 
@@ -28,6 +33,8 @@ ENV_FILE="$RUN_DIR/env.sh"
 PID_FILE="$RUN_DIR/uvicorn.pid"
 PORT_FILE="$RUN_DIR/port"
 LOG_FILE="$RUN_DIR/uvicorn.log"
+COOKIE_FILE="$RUN_DIR/cookies.txt"
+STARTUP_PY="$ROOT/src/vigil_workbench/startup.py"
 PY="$ROOT/.venv/bin/python"
 ALEMBIC="$ROOT/.venv/bin/alembic"
 UVICORN="$ROOT/.venv/bin/uvicorn"
@@ -35,6 +42,11 @@ READY_PATH="/api/v1/__verify_ready"   # 未登录拦截返回 401 即代表应�
 READY_TIMEOUT_SECONDS=60
 
 die() { echo "FAIL: $*" >&2; exit 1; }
+
+# 单一事实源：迁移 head 只在 startup.py 里声明。
+head_revision() {
+  sed -n 's/^HEAD_REVISION = "\([^"]*\)".*/\1/p' "$STARTUP_PY" | head -n 1
+}
 
 free_port() {
   "$PY" - <<'PY'
@@ -119,29 +131,56 @@ EOF
 
 cmd_doctor() {
   load_env
-  local pid alive="" owner version code hdr
+  local pid alive="" owner version expected code hdr spa
+  expected="$(head_revision)"
+  [[ -n "$expected" ]] || die "cannot read HEAD_REVISION from $STARTUP_PY"
   pid="$(cat "$PID_FILE" 2>/dev/null || true)"
   pid_alive "$pid" && alive="yes" || alive="no"
   owner="$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null | tr '\n' ' ' || true)"
   version="$(sqlite3 "$VIGIL_DATA_DIR/vigil.db" 'SELECT version_num FROM alembic_version' 2>/dev/null || true)"
   code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:$PORT$READY_PATH" || true)"
   hdr="$(curl -sS -o /dev/null -D - --max-time 2 "http://127.0.0.1:$PORT$READY_PATH" 2>/dev/null | tr -d '\r' | awk 'tolower($1)=="x-request-id:"{print $2}' || true)"
+  if [[ -f "$ROOT/web/dist/index.html" ]]; then
+    spa="$(curl -s -o /dev/null -w '%{http_code} %{content_type}' --max-time 2 "http://127.0.0.1:$PORT/login" || true)"
+  else
+    spa="missing web/dist/index.html"
+  fi
 
   echo "run:        $RUN_ID"
   echo "url:        http://127.0.0.1:$PORT"
   echo "data dir:   $VIGIL_DATA_DIR"
   echo "pid:        ${pid:-<none>} (alive: $alive)"
   echo "port owner: ${owner:-<none>}"
-  echo "alembic:    ${version:-<none>} (expect 0009)"
+  echo "alembic:    ${version:-<none>} (expect $expected from startup.py)"
   echo "http:       ${code:-<none>} (expect 401 from the auth-guarded readiness path)"
   echo "request-id: ${hdr:-<none>}"
+  echo "spa:        ${spa:-<none>} (expect 200 text/html from /login)"
 
   [[ "$alive" == "yes" ]] || die "process not alive"
   [[ "$owner" == *"$pid"* ]] || die "port $PORT is not owned by our pid $pid"
-  [[ "$version" == "0009" ]] || die "alembic head is $version, expected 0009"
+  [[ "$version" == "$expected" ]] || die "alembic head is $version, expected $expected"
   [[ "$code" == "401" ]] || die "readiness path returned $code, expected 401"
   [[ -n "$hdr" ]] || die "response carries no X-Request-Id"
+  [[ "$spa" == "200 text/html"* ]] || die "GET /login returned '$spa'; build web/dist first (cd web && npm ci && npm run build)"
   echo "OK"
+}
+
+cmd_login() {
+  load_env
+  local payload code
+  payload="$("$PY" -c 'import json,sys;print(json.dumps({"password": sys.argv[1]}))' "$VIGIL_ADMIN_PASSWORD")"
+  rm -f "$COOKIE_FILE"
+  code="$(curl -sS -o "$RUN_DIR/login.body" -w '%{http_code}' --max-time 10 \
+    -c "$COOKIE_FILE" \
+    -H "Origin: $VIGIL_PUBLIC_ORIGIN" \
+    -H 'Content-Type: application/json' \
+    --data "$payload" \
+    "http://127.0.0.1:$PORT/api/v1/auth/login" || true)"
+  echo "login: http ${code:-<none>}; cookie jar $COOKIE_FILE"
+  cat "$RUN_DIR/login.body" 2>/dev/null || true
+  echo
+  [[ "$code" == "200" ]] || die "login failed with ${code:-<none>}; see $RUN_DIR/login.body"
+  [[ -s "$COOKIE_FILE" ]] || die "login returned 200 but wrote no cookie jar"
 }
 
 cmd_req() {
@@ -149,6 +188,19 @@ cmd_req() {
   local path="${3:-}"
   shift 3 2>/dev/null || true
   [[ -n "$path" ]] || die "usage: req <run-id> <path> [curl args...]"
+  # Bash 3.2 + set -u 下展开空数组会报 unbound variable。
+  if [[ -f "$COOKIE_FILE" ]]; then
+    curl -sS -i --max-time 10 -b "$COOKIE_FILE" "$@" "http://127.0.0.1:$PORT$path"
+  else
+    curl -sS -i --max-time 10 "$@" "http://127.0.0.1:$PORT$path"
+  fi
+}
+
+cmd_req_anon() {
+  load_env
+  local path="${3:-}"
+  shift 3 2>/dev/null || true
+  [[ -n "$path" ]] || die "usage: req-anon <run-id> <path> [curl args...]"
   curl -sS -i --max-time 10 "$@" "http://127.0.0.1:$PORT$path"
 }
 
@@ -243,7 +295,9 @@ cmd_stop() {
 case "$CMD" in
   start)        cmd_start ;;
   doctor)       cmd_doctor ;;
+  login)        cmd_login ;;
   req)          cmd_req "$@" ;;
+  req-anon)     cmd_req_anon "$@" ;;
   sql)          cmd_sql "$@" ;;
   seed-running) cmd_seed_running ;;
   stop)         cmd_stop ;;
