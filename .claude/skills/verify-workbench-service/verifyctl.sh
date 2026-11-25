@@ -188,9 +188,12 @@ cmd_req() {
   local path="${3:-}"
   shift 3 2>/dev/null || true
   [[ -n "$path" ]] || die "usage: req <run-id> <path> [curl args...]"
-  local cookie_args=()
-  [[ -f "$COOKIE_FILE" ]] && cookie_args=(-b "$COOKIE_FILE")
-  curl -sS -i --max-time 10 "${cookie_args[@]}" "$@" "http://127.0.0.1:$PORT$path"
+  # Bash 3.2 + set -u 下展开空数组会报 unbound variable。
+  if [[ -f "$COOKIE_FILE" ]]; then
+    curl -sS -i --max-time 10 -b "$COOKIE_FILE" "$@" "http://127.0.0.1:$PORT$path"
+  else
+    curl -sS -i --max-time 10 "$@" "http://127.0.0.1:$PORT$path"
+  fi
 }
 
 cmd_req_anon() {
