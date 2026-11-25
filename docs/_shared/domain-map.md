@@ -2,16 +2,16 @@
 
 ## 域清单
 
-| 域名称 | module-name | 类型 | 优先级 | 状态 |
-|---|---|---|---|---|
-| 工作台基座 | `workbench-core` | 通用域 | P0 | 🚧 进行中（spec `ai-test-workbench_20261117184149`；2026-11-17 20:50:31 收窄为纯基座） |
-| 知识库 | `knowledge-base` | 支撑域 | P0 | 🚧 进行中（已从 `workbench-core` 拆出，spec `knowledge-base_20261117205011`） |
-| 仓库集成 | `repo-integration` | 支撑域 | P0 | 🚧 进行中（已从 `workbench-core` 拆出，spec `repo-integration_20261117205011`） |
-| 本体生成域 | `ontology-builder` | 支撑域 | P1 | ⏳ 待排期（立项顺序未定；依赖 `workbench-core` 的 AI 网关、会话、制品与人工确认，导入能力属 `knowledge-base`） |
-| 用例域 | `test-case` | 核心域 | P0 | ⏳ pending |
-| 诊断域 | `diagnosis` | 核心域 | P0 | ⏳ pending |
-| 回归清单域 | `regression-list` | 支撑域 | P1 | ⏳ pending |
-| 测试报告域 | `test-report` | 支撑域 | P1 | ⏳ pending |
+| 域名称 | module-name | 类型 | 优先级 |
+|---|---|---|---|
+| 工作台基座 | `workbench-core` | 通用域 | P0 |
+| 知识库 | `knowledge-base` | 支撑域 | P0 |
+| 仓库集成 | `repo-integration` | 支撑域 | P0 |
+| 本体生成域 | `ontology-builder` | 支撑域 | P1 |
+| 用例域 | `test-case` | 核心域 | P0 |
+| 诊断域 | `diagnosis` | 核心域 | P0 |
+| 回归清单域 | `regression-list` | 支撑域 | P1 |
+| 测试报告域 | `test-report` | 支撑域 | P1 |
 
 各域职责与主要实体：
 
@@ -29,8 +29,6 @@
 ## 交付形态
 
 Web 应用：浏览器访问的 Web 前后端（非桌面端、非纯 CLI）。依据：用户答复「3.交付web应用」。
-
-本阶段只推进 `workbench-core` 域；其余域在用户单独立项后接入，跨域接口以本文件「跨域接口约定」为准。2026-11-17 20:50:31 按用户决策拆为 3 个 spec：知识库（`knowledge-base_20261117205011`）与仓库集成（`repo-integration_20261117205011`）已从 `workbench-core` 迁出并各自独立立项；`workbench-core` 不再拥有知识库、仓库绑定或仓库元数据。
 
 ## 域间依赖
 

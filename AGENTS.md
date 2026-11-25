@@ -1,6 +1,7 @@
 # AGENTS.md
 
-<!-- 项目级常驻上下文：构建命令、架构约定、目录规范。≤150 行。 -->
+<!-- 项目级常驻上下文：只放本项目独有的构建命令、架构约定与机械不变量（≤150 行）。
+     通用工程原则、多 Agent 派单铁律与跨宿主路径翻译由全局底座 ~/.config/magpie/library/instructions.md 统一承载。 -->
 
 ## 项目
 
@@ -24,7 +25,7 @@ uv run uvicorn vigil_workbench.main:create_app --factory --host 127.0.0.1 --port
 - **凭证只由基座持有**：密钥来自环境变量，回显一律掩码，日志一律脱敏。其他域不读密钥、不直连供应商。
 - **跨域只走进程内接口**：不跨域读写对方数据表。`projectId` / `sessionId` / `kbId` / `repoBindingId` 都只是 ID 引用。
 - **`kbId` 是字符串**：`CHAR(32)` uuid4 hex，core 侧 `kb_id` 已是 `str`。
-- **迁移链顺序**：`0001`~`0006` core，`0007` knowledge-base，`0008` repo-integration。不得插队或改历史迁移。
+- **迁移链顺序**：不得插队或改历史迁移。最新版本号以 `migrations/versions/`、`src/vigil_workbench/startup.py` 的 `HEAD_REVISION` 和 `tests/core/test_db_migrations.py` 为准。
 
 ## 双方言纪律
 
@@ -37,16 +38,17 @@ SQLite 绿 ≠ MySQL 绿。CI 有独立 MySQL job。
 
 ## 仓库不变量
 
-这两条以前靠提交前记得去改，现在由测试兜底，本地 `pytest` 和 CI 都会跑：
+以下规则由本地 `pytest` 与 CI 自动兜底，不靠人工记忆：
 
 | 规则 | 由什么保证 |
 | --- | --- |
 | 迁移与模型必须能渲染成 MySQL 8 可执行 DDL，CHECK 不得引用自增列 | `tests/test_mysql_ddl_rules.py` |
 | 用例名里的 TC 编号必须登记在 `specs/<spec>/test-verification/tc-map.json` | `tests/test_spec_tc_sync.py` |
+| 新版极简 spec 的 YAML 状态头、`active` 必有 `tasks.md`、`shipped` 必有 commits 且无未勾项 | `tests/test_spec_state_guard.py` |
 
 ## 测试命名
 
-用例名必须带 TC 编号：`test_tc101_rejects_index_without_entries`。TC 编号与 `specs/<spec>/technical-design/docs/test-strategy.md` 一致，不得自创。新增 TC 必须在同一提交登记 tc-map。
+用例名必须带 TC 编号：`test_tc101_rejects_index_without_entries`。全站统一 `TC-xxx` 编号，不再按域另起测试前缀；来源为 `specs/<spec>/tasks.md`（历史 spec 在 `technical-design/` 下），不得自创。新增 TC 必须在同一提交登记 `specs/<spec>/test-verification/tc-map.json`。
 
 ## 目录
 
@@ -55,66 +57,23 @@ src/vigil_workbench/   后端：api/ services/ adapters/ db/ core/ knowledge/ re
 migrations/versions/   Alembic 迁移
 web/src/               前端：app/ features/ components/ lib/ styles/
 tests/                 后端测试
-specs/<module>_<ts>/   阶段产物（intake → ... → test-verification）
-docs/                  交付文档与知识库
+specs/<topic>_<YYYYMMDD>/  极简 4 文件结构：requirements.md（可选）、design.md、tasks.md、
+                           test-verification/tc-map.json；requirements.md 顶部统一 4 行 YAML
+                           状态头（status: draft|active|shipped|superseded、updated、landed_commits）。
+                           历史 spec 沿用旧结构保留不改
+docs/                  活文档区（不维护人工进度表）；docs/archive/ 为历史快照区
+.claude/skills/        仓库自有运行时/形式化验证 skill（verify-ai-call-lifecycle、verify-workbench-service）
 ```
 
-## 工作方式（pstack）
+## 本项目接入说明
 
-项目使用 pstack 的写法与流程。这些 skill 已复制到 `.claude/skills/`（已移除 `disable-model-invocation`，模型可自动调用）。
+通用工程原则与多 Agent 派单契约由全局底座自动生效；进入本项目额外遵守：
 
-### 强制：第一步必须调 Skill
-
-**任何实现类任务（写代码、改代码、修 bug、重构、写测试），你的第一次工具调用必须是：**
-
-```
-Skill(poteto-mode)
-```
-
-在它返回之前，不要读文件、不要写代码、不要跑命令。这是硬要求，不是建议。
-
-其余场景按需调用：
-
-| 场景 | 调用 |
-| --- | --- |
-| 解释架构、走读代码、分层归属 | `Skill(how)` |
-| 讨论为什么这样设计、取舍 | `Skill(why)` |
-| 修 bug、归类重复错误 | `Skill(correct)` |
-| 写文档、注释、提交信息、回复 | `Skill(unslop)` |
-| 评估改动影响面、该跑什么测试 | `Skill(blast-radius)` |
-
-### 验证「真的调了」
-
-`AGENTS.md` 里的规则没有强制力，模型可以读、可以复述、也可以不调 skill。唯一可信的证据是工具调用序列。
-
-分派方在 chat 结束后跑：
-
-```bash
-python3 scripts/check_poteto.py <pane-id>     # 如 hc:t12
-python3 scripts/check_poteto.py --list        # 检查工作区所有 chat
-```
-
-退出码 0 = 调用了 `Skill(poteto-mode)`，1 = 没调用，2 = 读不到该 chat。
-
-实测记录（2026-11-20，KB 批次 A~E）：5 个 chat 里只有 1 个调用过，且出现在第 39 次工具调用——说明**光写规则不够，必须事后检查**。
-
-### poteto-mode 的实质规则（不依赖 skill 调用也生效）
-
-以下几条例自 poteto 的核心原则，**无论是否加载了 skill 都必须遵守**：
-
-1. **先说目标与最小改动**。回复开头用一句话复述用户目标，以及满足它的最小改动，然后开始做。
-2. **先命名数据形状**。写任何逻辑前，先说清核心类型与数据结构。跨函数边界的改动先定架构。
-3. **证明它有效**。任务完成后，用真实产物验证——跑测试、跑构建、看实际输出。不接受「应该可以」「编译通过」当作证据。区分「实测」「推断」「猜测」，标明哪个是哪个。
-4. **修根因**。调试时把症状追到系统第一次出错的地方，在那里修。不要加越来越多的检查绕过去。
-5. **减法优先**。想加抽象、加层、加参数时，先问能不能删。倾向删除，倾向最小改动。
-6. **测试行为而非实现**。断言使用者能观察到的行为，这样内部改动时测试仍然通过，行为破坏时测试会失败。
-7. **不要卡在人身上**。可逆的决策自己做，做完给结果让人纠正。只有不可逆的写操作（强推共享分支、部署、删数据、对外发消息）才停下来问。
-8. **不做应声虫**。用户征询意见时给出真实判断；不认同就说「这个不值得做」。
-9. **回复要短**。短陈述句。先讲对用户有什么变化，再讲怎么做。不用长破折号，不用冒号做连接。
-10. **交付前验证清单**：测试跑了没有、构建过了没有、实际输出看了没有。三条都是「是」才算完成。
+1. 开工先读本文件与当前 `status: active` 的 spec，再读相关现有实现与测试，不凭文档猜文件位置。
+2. 改动涉及启动迁移链、鉴权/静态托管或 `AiGateway.complete` 时，按需执行 `.claude/skills/` 下对应的验证 skill（`verify-workbench-service`、`verify-ai-call-lifecycle`）。
+3. 交付前跑完上方后端/前端实测命令，按实勾选 `tasks.md`、更新状态头与 `tc-map.json`，回报精确 HEAD SHA 与真实输出。
 
 ## 硬约束
 
-- 所有代码改动、构建、git 写操作交给 herdr 里的 coding agent；除非用户明确要求自己动手。
+- 所有代码改动、构建、git 写操作交给 coding agent（Alma / Hermes / 本地终端）；除非用户明确要求自己动手。
 - `specs/` 下的历史阶段产物不修改（保留当时决策痕迹）；废弃命令只在文档顶部加时期说明。
-- 改代码前先读现有实现与测试，不凭文档猜文件位置。
