@@ -126,7 +126,7 @@ docker compose restart app
 docker compose exec -T db mysql -uvigil -p"$MYSQL_PASSWORD" -N -e "SELECT version_num FROM vigil.alembic_version;"
 ```
 
-核对应：`alembic_version` 等于 head（当前 `0009`）、制品数量与备份前一致、提供商密钥可解密（加密密钥未丢失）。
+核对应：`alembic_version` 等于 head（以 `src/vigil_workbench/startup.py` 的 `HEAD_REVISION` 为准，或运行 `uv run alembic heads` 查看，勿依赖文档硬编码）、制品数量与备份前一致、提供商密钥可解密（加密密钥未丢失）。
 
 ### 手工演练记录（OQ-TT-04）
 

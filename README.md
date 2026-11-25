@@ -29,7 +29,7 @@ docker compose up --build     # 默认 127.0.0.1:8000
 
 ## 开发
 
-规格驱动开发，阶段产物写在 `specs/<module>_<timestamp>/`。开发约定、构建命令与仓库不变量见 [`AGENTS.md`](AGENTS.md)。
+规格驱动开发，阶段产物写在 `specs/<topic>_<YYYYMMDD>/`，采用极简 4 文件结构（requirements.md 可选、design.md、tasks.md、test-verification/tc-map.json）；历史 spec 沿用旧结构保留不改。开发约定、构建命令与仓库不变量见 [`AGENTS.md`](AGENTS.md)。
 
 ```bash
 uv run pytest -q                                # 后端，默认 SQLite
