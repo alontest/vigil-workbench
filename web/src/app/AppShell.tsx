@@ -24,6 +24,7 @@ import { Mascot } from "../components/mascot/Mascot";
 import { Button } from "../components/ui/Button";
 import { useLogout } from "../features/auth/useLogout";
 import { UnauthorizedBridge } from "./Providers";
+import { ThemeToggle } from "./ThemeToggle";
 import styles from "./AppShell.module.css";
 
 interface EntranceItem {
@@ -241,6 +242,7 @@ export function AppShell() {
             })}
           </ol>
         </nav>
+        <ThemeToggle />
         <Button
           type="button"
           variant="ghost"
