@@ -2,6 +2,10 @@
 
 只新增本 spec 的表；不修改 core 的 10 张表，不建指向 ai_call_record /
 session_event 的外键。升级顺序父表在前，降级反序。
+
+2026-12-04 修正：summary 原带 ``server_default=""``，MySQL 8 不允许 TEXT
+列带默认值（错误 1101），本迁移在 MySQL 上从未成功执行。去掉数据库默认
+值，应用层 ``default=""`` 不变；旧库由 0011 收敛。
 """
 
 from __future__ import annotations
@@ -109,7 +113,7 @@ def upgrade() -> None:
         sa.Column("code_key", sa.String(length=128), nullable=False),
         sa.Column("type", sa.String(length=20), nullable=False),
         sa.Column("title", sa.String(length=500), nullable=False),
-        sa.Column("summary", _medium_text(), nullable=False, server_default=""),
+        sa.Column("summary", _medium_text(), nullable=False),
         sa.Column("body", _medium_text(), nullable=True),
         sa.Column(
             "body_missing", sa.Boolean(), nullable=False, server_default=sa.true()

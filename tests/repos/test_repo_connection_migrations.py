@@ -19,6 +19,7 @@ from vigil_workbench.db.models import (
     RepoBinding,
     RepoProviderConnection,
 )
+from vigil_workbench.startup import HEAD_REVISION
 
 
 def _url(tmp_path) -> str:  # noqa: ANN001
@@ -158,7 +159,7 @@ def test_tc257_migration_0010_repo_provider_connection(
     asyncio.run(_reset(url))
     command.upgrade(_config(url), "0010")
 
-    assert ScriptDirectory.from_config(_config(url)).get_heads() == ["0010"]
+    assert ScriptDirectory.from_config(_config(url)).get_heads() == [HEAD_REVISION]
     up = asyncio.run(_snapshot(url))
     assert up["version"] == "0010"
     assert "repo_provider_connection" in up["tables"]
@@ -181,5 +182,5 @@ def test_tc257_migration_0010_repo_provider_connection(
 
     command.upgrade(_config(url), "head")
     again = asyncio.run(_snapshot(url))
-    assert again["version"] == "0010"
+    assert again["version"] == HEAD_REVISION
     assert "repo_provider_connection" in again["tables"]
