@@ -16,6 +16,7 @@ from sqlalchemy.exc import DBAPIError
 from vigil_workbench.db.base import Base, utcnow
 from vigil_workbench.db.engine import Database, create_engine_from_url
 from vigil_workbench.db.models import KnowledgeBase, KnowledgeEntry, ProjectContext
+from vigil_workbench.startup import HEAD_REVISION
 
 CORE_TABLES = {
     "admin_credential",
@@ -216,5 +217,5 @@ def test_tc144_migration_0007_on_both_dialects(tmp_path) -> None:
 
     command.upgrade(_config(url), "head")
     again = asyncio.run(_snapshot(url))
-    assert again["version"] == "0010"
+    assert again["version"] == HEAD_REVISION
     assert KB_TABLES <= again["tables"]

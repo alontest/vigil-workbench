@@ -26,7 +26,7 @@ from vigil_workbench.services.sessions import append_event_in_db
 
 logger = logging.getLogger(__name__)
 
-HEAD_REVISION = "0010"
+HEAD_REVISION = "0011"
 DATABASE_CONNECT_TIMEOUT_SECONDS = 30
 DATABASE_CONNECT_RETRY_INTERVAL_SECONDS = 1.0
 
