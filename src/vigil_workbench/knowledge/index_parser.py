@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
@@ -322,9 +323,12 @@ def parse_index(raw: bytes, *, settings: KbSettings) -> ParsedIndex:
         )
 
     limit = settings.report_max_items
+    reason_counts = Counter(item.reason for item in skipped)
     report = ImportReport(
         skipped_entries=tuple(skipped[:limit]),
         skipped_truncated=len(skipped) > limit,
+        skipped_total=len(skipped),
+        skipped_by_reason=tuple(sorted(reason_counts.items())),
         neighbors_truncated=neighbors_truncated,
         extras_dropped=extras_dropped,
         duplicate_bodies=(),

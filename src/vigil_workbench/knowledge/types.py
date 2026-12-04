@@ -86,6 +86,8 @@ class BodyDuplicate:
 class ImportReport:
     skipped_entries: tuple[SkippedEntry, ...] = ()
     skipped_truncated: bool = False
+    skipped_total: int = 0
+    skipped_by_reason: tuple[tuple[str, int], ...] = ()
     neighbors_truncated: int = 0
     extras_dropped: int = 0
     unmatched_files: tuple[str, ...] = ()
