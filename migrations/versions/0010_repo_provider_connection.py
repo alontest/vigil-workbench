@@ -92,8 +92,9 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     with op.batch_alter_table("repo_binding") as batch:
-        batch.drop_index("ix_repo_binding_connection_id")
+        # MySQL 要求先删外键再删它依赖的索引，否则报 1553。
         batch.drop_constraint("fk_repo_binding_connection_id", type_="foreignkey")
+        batch.drop_index("ix_repo_binding_connection_id")
         batch.drop_column("connection_id")
 
     op.drop_index(
