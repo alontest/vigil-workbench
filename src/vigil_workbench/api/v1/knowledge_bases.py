@@ -72,6 +72,11 @@ async def list_knowledge_base_entries(
     )
 
 
+@router.get("/{kb_id}/health")
+async def get_knowledge_base_health(kb_id: str) -> dict[str, object]:
+    return await KnowledgeQueryService().get_health(kb_id)
+
+
 @router.get("/{kb_id}")
 async def get_knowledge_base(kb_id: str) -> dict[str, object]:
     return await KnowledgeQueryService().get_base(kb_id)
