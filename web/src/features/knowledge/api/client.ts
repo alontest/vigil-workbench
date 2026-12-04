@@ -8,6 +8,7 @@ import type {
   KnowledgeBaseDetail,
   KnowledgeBasePage,
   KnowledgeEntryDetail,
+  KnowledgeHealth,
   KnowledgeImportResponse,
   KnowledgePreflightResponse,
   KnowledgeRefBody,
@@ -48,6 +49,10 @@ export function listKnowledgeBases(
 
 export function getKnowledgeBase(kbId: string): Promise<KnowledgeBaseDetail> {
   return apiFetch<KnowledgeBaseDetail>(`/knowledge-bases/${kbId}`);
+}
+
+export function getKnowledgeHealth(kbId: string): Promise<KnowledgeHealth> {
+  return apiFetch<KnowledgeHealth>(`/knowledge-bases/${kbId}/health`);
 }
 
 export function listKnowledgeEntries(

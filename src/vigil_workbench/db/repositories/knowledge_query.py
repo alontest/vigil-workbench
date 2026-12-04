@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import and_, case, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +19,7 @@ LIKE_ESCAPE = "\\"
 
 EntryRow = tuple[KnowledgeEntry, KnowledgeBase, int]
 BaseRow = tuple[KnowledgeBase, ProjectContext]
+HealthRow = tuple[str, str, Any, Any, datetime | None]
 
 
 def escape_like(value: str) -> str:
@@ -168,6 +170,28 @@ async def counts_by_type(
     return {row[0]: int(row[1]) for row in rows.all()}
 
 
+async def health_rows(db: AsyncSession, *, kb_id: str) -> list[HealthRow]:
+    """一次取回健康度聚合所需列。
+
+    悬空判定需要「同库编号全集」，因此聚合放在服务层做一次线性扫描，
+    避免依赖 JSON 长度函数在 SQLite / MySQL 之间的差异。
+    """
+    statement = (
+        select(
+            KnowledgeEntry.type,
+            KnowledgeEntry.code_key,
+            KnowledgeEntry.code_paths,
+            KnowledgeEntry.neighbors,
+            KnowledgeEntry.freshness_at,
+        ).where(KnowledgeEntry.kb_id == kb_id)
+    )
+    rows = await db.execute(statement)
+    return [
+        (row[0], row[1], row[2], row[3], row[4])
+        for row in rows.all()
+    ]
+
+
 async def list_conflict_rows(
     db: AsyncSession, *, scopes: Sequence[tuple[int, str]]
 ) -> list[tuple[int, str, str, KnowledgeBase]]:
@@ -280,6 +304,7 @@ __all__ = [
     "counts_by_type",
     "current_bases",
     "escape_like",
+    "health_rows",
     "list_bases_page",
     "list_conflict_rows",
     "resolve_neighbor_entries",

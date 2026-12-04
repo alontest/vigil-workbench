@@ -599,3 +599,56 @@
 .diffCode {
   font-family: var(--font-family-mono);
 }
+
+/* 知识库健康度：四个指标并列，窄屏自动折行。 */
+.healthGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--spacing-4);
+  margin-top: var(--spacing-3);
+}
+
+.healthBlock {
+  display: grid;
+  align-content: start;
+  gap: var(--spacing-2);
+}
+
+.healthBlockTitle {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.healthFigure {
+  margin: 0;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.healthWarn {
+  color: var(--color-warning);
+}
+
+.healthRows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--spacing-1);
+}
+
+.healthRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  font-size: var(--font-size-sm);
+}
+
+.healthRowNum {
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+}
