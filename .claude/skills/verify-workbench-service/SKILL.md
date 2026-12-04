@@ -65,6 +65,20 @@ and exits non-zero unless:
 - the response carries a non-empty `X-Request-Id`,
 - `GET /login` returns `200 text/html` from `web/dist`.
 
+## Live lane
+
+```bash
+cd web && npm run test:e2e:live
+```
+
+One reproducible command: builds `web/dist`, starts an isolated instance with `verifyctl.sh start`, and
+drives the served SPA with Playwright against the real backend (no mocks, no Vite dev server). The run
+covers the knowledge-base import preflight flow and the knowledge-base health panel, writes
+`preflight.json`, `import.json`, `health.json` and `summary.json` to `.verify/evidence/<run-id>/`, then
+stops the instance on exit, including failure. Traces, videos and screenshots stay in
+`.verify/run/<run-id>/playwright/`. `VIGIL_E2E_RUN_ID` overrides the generated run id. The specs live in
+`web/e2e/live/`; `web/playwright.config.ts` ignores them so `npm run test:e2e` stays on the Vite lane.
+
 ## Drive
 
 - **Login.** `verifyctl.sh login <run-id>` posts the run's admin password to `/api/v1/auth/login` with the
