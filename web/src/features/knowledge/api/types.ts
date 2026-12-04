@@ -221,6 +221,19 @@ export interface KnowledgeBasePage {
   nextCursor: string | null;
 }
 
+export interface KnowledgeHealth {
+  kbId: string;
+  totalEntries: number;
+  typeDistribution: CountsByType;
+  codePathCoverage: {
+    covered: number;
+    total: number;
+    ratio: number;
+  };
+  danglingReferences: number;
+  freshnessDistribution: Record<FreshnessState, number>;
+}
+
 export interface KbEntryRef {
   kbId: string;
   code: string;
