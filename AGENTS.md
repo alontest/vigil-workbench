@@ -47,6 +47,21 @@ SQLite 绿 ≠ MySQL 绿。CI 有独立 MySQL job。
 | 用例名里的 TC 编号必须登记在 `specs/<spec>/test-verification/tc-map.json` | `tests/test_spec_tc_sync.py` |
 | 新版极简 spec 的 YAML 状态头、`active` 必有 `tasks.md`、`shipped` 必有 commits 且无未勾项 | `tests/test_spec_state_guard.py` |
 
+## 验收矩阵
+
+| 变更面 | 必跑门禁 |
+| --- | --- |
+| 迁移 | 空库 MySQL `alembic upgrade head` + `uv run pytest tests/core/test_mysql_ddl_rules.py` |
+| 新 / 改 API 契约 | 相关 pytest 契约用例 + 真进程一条 curl（`.claude/skills/verify-workbench-service/verifyctl.sh start <run-id>`） |
+| 新 / 改页面 | `cd web && npm run test:e2e` 覆盖该页主流程，且对真后端而非 Vite dev server；对应用例不存在时标「待补」 |
+| 启动 / 鉴权 / 静态托管 | `.claude/skills/verify-workbench-service/verifyctl.sh start <run-id>`（真进程、SPA 托管与重启恢复） |
+| `AiGateway.complete` / 会话事件 | `.claude/skills/verify-ai-call-lifecycle/run-formal.sh` |
+| 纯文档 | `uv run pytest tests/test_spec_state_guard.py tests/test_spec_tc_sync.py` + 本文件引用的路径真实存在 |
+
+- 派单前先列变更面，再按表写验收命令；缺一行不派。
+- `uv run pytest` 全绿不能顶替 live lane：单测不驱动真进程与真浏览器。
+- 表里没有可跑命令的变更面标「待补」，先补用例再合功能。
+
 ## 测试命名
 
 用例名必须带 TC 编号：`test_tc101_rejects_index_without_entries`。全站统一 `TC-xxx` 编号，不再按域另起测试前缀；来源为 `specs/<spec>/tasks.md`（历史 spec 在 `technical-design/` 下），不得自创。新增 TC 必须在同一提交登记 `specs/<spec>/test-verification/tc-map.json`。
