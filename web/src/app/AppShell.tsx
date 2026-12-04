@@ -24,6 +24,7 @@ import { Mascot } from "../components/mascot/Mascot";
 import { Button } from "../components/ui/Button";
 import { useLogout } from "../features/auth/useLogout";
 import { UnauthorizedBridge } from "./Providers";
+import { ThemeToggle } from "./ThemeToggle";
 import styles from "./AppShell.module.css";
 
 interface EntranceItem {
@@ -93,6 +94,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
       { to: "/extensions/approvals", label: "审批中心", icon: FeatureApproval },
       { to: "/extensions/history", label: "变更审计", icon: FeatureHistory },
       { to: "/calls", label: "调用记录", icon: FeatureCalls },
+      { to: "/repo-connections", label: "代码平台连接", icon: FeatureRepo },
       { to: "/providers", label: "AI 提供商与模型", icon: FeatureProvider },
     ],
   },
@@ -137,6 +139,9 @@ function resolveBreadcrumb(pathname: string): string[] {
   }
   if (pathname === "/calls") {
     return ["治理与系统", "调用记录"];
+  }
+  if (pathname === "/repo-connections") {
+    return ["治理与系统", "代码平台连接"];
   }
   if (pathname === "/repos") {
     return ["上下文与资产", "代码仓库"];
@@ -237,6 +242,7 @@ export function AppShell() {
             })}
           </ol>
         </nav>
+        <ThemeToggle />
         <Button
           type="button"
           variant="ghost"

@@ -35,6 +35,11 @@ class RepoBinding(Base):
         ForeignKey("project_context.project_id", ondelete="RESTRICT"),
         nullable=False,
     )
+    connection_id = Column(
+        CHAR(32),
+        ForeignKey("repo_provider_connection.connection_id", ondelete="SET NULL"),
+        nullable=True,
+    )
     provider = Column(String(20), nullable=False)
     api_base_url = Column(String(255), nullable=False)
     org_id = Column(String(128), nullable=True)
@@ -97,5 +102,6 @@ class RepoBinding(Base):
         ),
         Index("ix_repo_binding_project_status", "project_id", "status"),
         Index("ix_repo_binding_project_created", "project_id", "created_at"),
+        Index("ix_repo_binding_connection_id", "connection_id"),
         MYSQL_TABLE_ARGS,
     )

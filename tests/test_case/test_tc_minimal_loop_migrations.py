@@ -24,6 +24,7 @@ from vigil_workbench.db.models import (
     QaSkillVersion,
     TestCase,
 )
+from vigil_workbench.startup import HEAD_REVISION
 
 PREV_TABLES = {
     "admin_credential",
@@ -132,10 +133,10 @@ def test_tc301_migration_0009_schema_and_downgrade(tmp_path) -> None:  # noqa: A
     url = _url(tmp_path)
     _upgrade(url)
 
-    assert ScriptDirectory.from_config(_config(url)).get_heads() == ["0009"]
+    assert ScriptDirectory.from_config(_config(url)).get_heads() == [HEAD_REVISION]
 
     up = asyncio.run(_snapshot(url))
-    assert up["version"] == "0009"
+    assert up["version"] == HEAD_REVISION
     assert PREV_TABLES <= up["tables"]
     assert TC_LOOP_TABLES <= up["tables"]
 
@@ -189,7 +190,7 @@ def test_tc301_migration_0009_schema_and_downgrade(tmp_path) -> None:  # noqa: A
 
     command.upgrade(_config(url), "head")
     again = asyncio.run(_snapshot(url))
-    assert again["version"] == "0009"
+    assert again["version"] == HEAD_REVISION
     assert TC_LOOP_TABLES <= again["tables"]
 
 

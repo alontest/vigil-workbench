@@ -13,8 +13,13 @@ from vigil_workbench.config import get_settings
 from vigil_workbench.db.base import utcnow
 from vigil_workbench.db.engine import get_sessionmaker
 from vigil_workbench.db.errors import is_unique_violation
-from vigil_workbench.db.models import RepoBinding, RepoMetadataSnapshot
+from vigil_workbench.db.models import (
+    RepoBinding,
+    RepoMetadataSnapshot,
+    RepoProviderConnection,
+)
 from vigil_workbench.db.repositories import projects as projects_repo
+from vigil_workbench.db.repositories.repo_connections import RepoConnectionRepository
 from vigil_workbench.db.repositories.repos import RepoRepository
 from vigil_workbench.repos.cursor import (
     decode_page_cursor,
@@ -161,22 +166,46 @@ def _binding_shape(ref: RepositoryRef) -> dict[str, Any]:
 async def create_binding(
     *,
     project_id: int,
-    provider: str,
+    provider: str | None = None,
     repo_identifier: str,
-    org_id: str | None,
-    api_base_url: str | None,
-    token: str,
+    org_id: str | None = None,
+    api_base_url: str | None = None,
+    token: str | None = None,
+    connection_id: str | None = None,
 ) -> dict[str, object]:
     sessionmaker = get_sessionmaker()
     async with sessionmaker() as db:
         await require_project(db, project_id)
-        ref = validate_connection_inputs(
-            provider=provider,
-            repo_identifier=repo_identifier,
-            org_id=org_id,
-            api_base_url=api_base_url,
-            token=token,
-        )
+        connection: RepoProviderConnection | None = None
+        if connection_id:
+            connection = await RepoConnectionRepository(db).get(connection_id)
+            if connection is None:
+                raise _not_found("connection_not_found", "代码平台连接不存在。")
+            identifier = parse_repo_identifier(connection.provider, repo_identifier)
+            ref = RepositoryRef(
+                provider=connection.provider,  # type: ignore[arg-type]
+                repo_id=identifier.repo_id,
+                repo_name=identifier.repo_name,
+                api_base_url=connection.api_base_url,
+                org_id=connection.org_id,
+                owner=identifier.owner,
+            )
+            token_ciphertext = None
+            token_masked = connection.token_masked
+            token_expires_at = connection.token_expires_at
+        else:
+            ref = validate_connection_inputs(
+                provider=provider or "",
+                repo_identifier=repo_identifier,
+                org_id=org_id,
+                api_base_url=api_base_url,
+                token=token or "",
+            )
+            assert token is not None
+            token_ciphertext = encrypt_token(token, key=repo_token_key())
+            token_masked = mask_token(token)
+            token_expires_at = None
+
         repo = RepoRepository(db)
         repo_key = normalize_repo_key(ref.provider, ref.repo_name)
         if await repo.find_active(
@@ -188,9 +217,11 @@ async def create_binding(
         row = RepoBinding(
             binding_id=uuid4().hex,
             project_id=project_id,
+            connection_id=connection.connection_id if connection is not None else None,
             repo_key=repo_key,
-            token_ciphertext=encrypt_token(token, key=repo_token_key()),
-            token_masked=mask_token(token),
+            token_ciphertext=token_ciphertext,
+            token_masked=token_masked,
+            token_expires_at=token_expires_at,
             status="unverified",
             active_flag="1",
             created_at=now,
@@ -212,7 +243,7 @@ async def create_binding(
                 {"bindingId": row.binding_id, "provider": row.provider, "repoKey": repo_key}
             ),
         )
-        return serialize_binding(row)
+        return serialize_binding(row, connection=connection)
 
 
 async def _latest_baseline(
@@ -247,9 +278,18 @@ async def list_bindings(
         snapshots = await repo.latest_repo_snapshots(
             [row.binding_id for row in page_rows]
         )
+        connections = await RepoConnectionRepository(db).get_by_ids(
+            [row.connection_id for row in page_rows if row.connection_id]
+        )
     has_more = len(rows) > limit
     items = [
-        serialize_binding(row, baseline=snapshots.get(row.binding_id))
+        serialize_binding(
+            row,
+            baseline=snapshots.get(row.binding_id),
+            connection=connections.get(row.connection_id)
+            if row.connection_id
+            else None,
+        )
         for row in page_rows
     ]
     next_cursor = None
@@ -263,7 +303,12 @@ async def get_binding(binding_id: str) -> dict[str, object]:
     async with sessionmaker() as db:
         row = await require_binding(db, binding_id)
         baseline = await _latest_baseline(RepoRepository(db), binding_id)
-        return serialize_binding(row, baseline=baseline)
+        connection = (
+            await RepoConnectionRepository(db).get(row.connection_id)
+            if row.connection_id
+            else None
+        )
+        return serialize_binding(row, baseline=baseline, connection=connection)
 
 
 async def update_token(binding_id: str, *, token: str) -> dict[str, object]:

@@ -23,6 +23,7 @@ export const kbKeys = {
   listScope: (projectId?: number) =>
     ["kb", "list", { projectId: projectId ?? null }] as const,
   detail: (kbId: string) => ["kb", kbId, "detail"] as const,
+  health: (kbId: string) => ["kb", kbId, "health"] as const,
   versions: (kbId: string) => ["kb", kbId, "versions"] as const,
   entries: (filters: KnowledgeEntryFilters) =>
     ["kb", "entries", entryScope(filters)] as const,

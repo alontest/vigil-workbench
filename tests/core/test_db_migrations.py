@@ -28,6 +28,7 @@ from vigil_workbench.db.models import (
     ProviderConfig,
     SessionEvent,
 )
+from vigil_workbench.startup import HEAD_REVISION
 
 EXPECTED_TABLES = {
     "admin_credential",
@@ -42,7 +43,7 @@ EXPECTED_TABLES = {
     "ai_call_record",
 }
 
-HEAD = "0009"
+HEAD = "0011"
 
 # CHECK/唯一/FK 违反在 SQLite 与 MySQL 上的异常类型不一致：
 # SQLite 抛 IntegrityError，MySQL 的 CHECK 违反（3819）抛 OperationalError。
@@ -264,6 +265,7 @@ def test_tc058_migrate_empty_db_to_head(tmp_path) -> None:
     tables, version = asyncio.run(_assert_schema(url))
     assert EXPECTED_TABLES <= tables
     assert version == HEAD
+    assert HEAD_REVISION == version
     if url.startswith("sqlite"):
         con = sqlite3.connect(tmp_path / "migrated.db")
         tables = {

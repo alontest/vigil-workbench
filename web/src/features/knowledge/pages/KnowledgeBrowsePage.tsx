@@ -6,6 +6,7 @@ import { PageContainer } from "../../../components/ui/PageHeader";
 import { ENTRY_TYPES, type EntryType } from "../api/types";
 import { KbBrowseLayout } from "../components/KbBrowseLayout";
 import { KbEntryList } from "../components/KbEntryList";
+import { KbHealthPanel } from "../components/KbHealthPanel";
 import { KbSearchBox } from "../components/KbSearchBox";
 import { KbTypeTabs } from "../components/KbTypeTabs";
 import { useKnowledgeBase } from "../hooks/useKnowledgeBases";
@@ -143,6 +144,7 @@ export function KnowledgeBrowsePage() {
           ) : undefined
         }
       >
+        {detail && kbId ? <KbHealthPanel kbId={kbId} /> : null}
         {renderBody()}
       </KbBrowseLayout>
     </PageContainer>

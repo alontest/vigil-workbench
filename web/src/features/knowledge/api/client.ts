@@ -8,7 +8,9 @@ import type {
   KnowledgeBaseDetail,
   KnowledgeBasePage,
   KnowledgeEntryDetail,
+  KnowledgeHealth,
   KnowledgeImportResponse,
+  KnowledgePreflightResponse,
   KnowledgeRefBody,
   InjectionPreview,
 } from "./types";
@@ -47,6 +49,10 @@ export function listKnowledgeBases(
 
 export function getKnowledgeBase(kbId: string): Promise<KnowledgeBaseDetail> {
   return apiFetch<KnowledgeBaseDetail>(`/knowledge-bases/${kbId}`);
+}
+
+export function getKnowledgeHealth(kbId: string): Promise<KnowledgeHealth> {
+  return apiFetch<KnowledgeHealth>(`/knowledge-bases/${kbId}/health`);
 }
 
 export function listKnowledgeEntries(
@@ -89,9 +95,7 @@ export interface ImportKnowledgeInput {
   files: File[];
 }
 
-export function importKnowledgeBase(
-  input: ImportKnowledgeInput,
-): Promise<KnowledgeImportResponse> {
+function importFormBody(input: ImportKnowledgeInput): FormData {
   const body = new FormData();
   body.append("projectId", String(input.projectId));
   if (input.name?.trim()) {
@@ -100,9 +104,25 @@ export function importKnowledgeBase(
   for (const file of input.files) {
     body.append("files", file);
   }
+  return body;
+}
+
+export function importKnowledgeBase(
+  input: ImportKnowledgeInput,
+): Promise<KnowledgeImportResponse> {
   return apiFetch<KnowledgeImportResponse>("/knowledge-bases", {
     method: "POST",
-    body,
+    body: importFormBody(input),
+  });
+}
+
+/** Dry-run：同一批文件先解析聚合，不落库。 */
+export function preflightKnowledgeBase(
+  input: ImportKnowledgeInput,
+): Promise<KnowledgePreflightResponse> {
+  return apiFetch<KnowledgePreflightResponse>("/knowledge-bases/preflight", {
+    method: "POST",
+    body: importFormBody(input),
   });
 }
 

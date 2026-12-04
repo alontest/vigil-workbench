@@ -125,6 +125,53 @@ def _freshness(
     return {"at": to_rfc3339(at), "state": state}
 
 
+def _health_payload(
+    kb_id: str,
+    rows: Sequence[knowledge_query.HealthRow],
+    *,
+    now: datetime,
+    stale_days: int,
+) -> dict[str, Any]:
+    """四个健康度指标共享同一次条目扫描；新鲜度口径与条目详情一致。"""
+    type_distribution = {item.value: 0 for item in EntryType}
+    freshness_distribution = {"fresh": 0, "stale": 0, "unknown": 0}
+    code_keys = {row[1] for row in rows}
+    code_paths_covered = 0
+    dangling_references = 0
+    cutoff = now - timedelta(days=stale_days)
+    for entry_type, _code_key, code_paths, neighbors, freshness_at in rows:
+        type_distribution[entry_type] = type_distribution.get(entry_type, 0) + 1
+        if isinstance(code_paths, list) and code_paths:
+            code_paths_covered += 1
+        if freshness_at is None:
+            freshness_distribution["unknown"] += 1
+        elif freshness_at < cutoff:
+            freshness_distribution["stale"] += 1
+        else:
+            freshness_distribution["fresh"] += 1
+        if not isinstance(neighbors, list):
+            continue
+        for neighbor in neighbors:
+            if not isinstance(neighbor, Mapping):
+                continue
+            code = neighbor.get("id")
+            if isinstance(code, str) and code and code.casefold() not in code_keys:
+                dangling_references += 1
+    total = len(rows)
+    return {
+        "kbId": kb_id,
+        "totalEntries": total,
+        "typeDistribution": type_distribution,
+        "codePathCoverage": {
+            "covered": code_paths_covered,
+            "total": total,
+            "ratio": code_paths_covered / total if total else 0.0,
+        },
+        "danglingReferences": dangling_references,
+        "freshnessDistribution": freshness_distribution,
+    }
+
+
 ConflictTarget = tuple[str, int, str, str]
 
 
@@ -248,6 +295,17 @@ class KnowledgeQueryService:
             "latestKbId": latest.kb_id if latest is not None else kb.kb_id,
             "supersededBy": superseded_by,
         }
+
+    async def get_health(self, kb_id: str) -> dict[str, Any]:
+        settings = self.kb_settings
+        now = self._clock()
+        async with self.sessionmaker() as db:
+            if await knowledge_repo.get(db, kb_id) is None:
+                raise _kb_not_found()
+            rows = await knowledge_query.health_rows(db, kb_id=kb_id)
+        return _health_payload(
+            kb_id, rows, now=now, stale_days=settings.stale_days
+        )
 
     async def list_versions(self, kb_id: str) -> dict[str, Any]:
         async with self.sessionmaker() as db:

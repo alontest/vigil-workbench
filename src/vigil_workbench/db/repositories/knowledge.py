@@ -50,6 +50,25 @@ async def entries_by_codes(
     return {(row.kb_id, row.code_key): row for row in rows}
 
 
+async def entry_diff_rows(
+    db: AsyncSession, kb_id: str
+) -> list[tuple[str, str, str, str, str | None]]:
+    """只取预检差异判定所需列，避免把正文一并载入内存（只读）。"""
+    result = await db.execute(
+        select(
+            KnowledgeEntry.code,
+            KnowledgeEntry.code_key,
+            KnowledgeEntry.type,
+            KnowledgeEntry.title,
+            KnowledgeEntry.content_digest,
+        ).where(KnowledgeEntry.kb_id == kb_id)
+    )
+    return [
+        (row.code, row.code_key, row.type, row.title, row.content_digest)
+        for row in result.all()
+    ]
+
+
 async def get_current(
     db: AsyncSession, *, project_id: int, name_key: str
 ) -> KnowledgeBase | None:
@@ -323,6 +342,7 @@ __all__ = [
     "counts_by_type",
     "delete_logical",
     "entries_by_codes",
+    "entry_diff_rows",
     "find_conflicts",
     "get",
     "get_current",

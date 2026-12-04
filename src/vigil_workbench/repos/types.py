@@ -63,6 +63,13 @@ class Page(Generic[T]):
 
 
 @dataclass(frozen=True)
+class OrganizationSummary:
+    org_id: str
+    name: str
+    description: str | None = None
+
+
+@dataclass(frozen=True)
 class RepositorySummary:
     repo_id: str
     full_name: str
@@ -183,6 +190,7 @@ __all__ = [
     "CommitSummary",
     "FileContent",
     "FileEncoding",
+    "OrganizationSummary",
     "Page",
     "ProviderError",
     "ProviderErrorCategory",

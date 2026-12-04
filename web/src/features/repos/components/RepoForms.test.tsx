@@ -9,6 +9,7 @@ import { RepoBindingForm } from "./RepoBindingForm";
 import { UpdateTokenForm } from "./UpdateTokenForm";
 
 const TEST_CONNECTION_PATH = "/api/v1/repo-bindings/test-connection";
+const DISCOVER_PATH = "/api/v1/repo-bindings/discover";
 
 function mockTestResult(mode: RepoTestResult) {
   const api = installFetchMock();
@@ -23,6 +24,12 @@ function mockTestResult(mode: RepoTestResult) {
       bindingStatus: null,
     }),
   );
+  return api;
+}
+
+function mockDiscover(payload: Record<string, unknown>) {
+  const api = installFetchMock();
+  api.on("POST", DISCOVER_PATH, () => jsonResponse(payload));
   return api;
 }
 
@@ -113,6 +120,99 @@ describe("TC-250 保存前测试四类结果", () => {
     await screen.findByText("连接成功");
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
+  });
+});
+
+describe("TC-256 浏览组织仓库", () => {
+  test("TC-256 粘贴 Codeup URL 自动填充组织 ID 与仓库标识", async () => {
+    const user = userEvent.setup();
+    renderWithApp(
+      <RepoBindingForm
+        projectId={1}
+        open
+        onClose={() => undefined}
+        onSaved={() => undefined}
+      />,
+    );
+    await user.type(
+      screen.getByLabelText(/仓库标识/),
+      "https://codeup.aliyun.com/acme-org/pay-group/pay-api",
+    );
+    expect(screen.getByLabelText(/组织 ID/)).toHaveValue("acme-org");
+    expect(screen.getByLabelText(/仓库标识/)).toHaveValue(
+      "pay-group/pay-api",
+    );
+  });
+
+  test("TC-256 浏览成功后选择仓库回填仓库标识", async () => {
+    mockDiscover({
+      result: "success",
+      items: [
+        {
+          repoIdentifier: "123456",
+          pathWithNamespace: "pay-group/pay-api",
+          displayName: "pay-api",
+          defaultBranch: "main",
+          webUrl: "https://codeup.aliyun.com/acme/pay-group/pay-api",
+        },
+        {
+          repoIdentifier: "654321",
+          pathWithNamespace: "pay-group/pay-web",
+          displayName: "pay-web",
+          defaultBranch: "master",
+          webUrl: null,
+        },
+      ],
+      total: 2,
+      truncated: false,
+      testedAt: "2026-11-23T10:00:00Z",
+    });
+    const user = userEvent.setup();
+    renderWithApp(
+      <RepoBindingForm
+        projectId={1}
+        open
+        onClose={() => undefined}
+        onSaved={() => undefined}
+      />,
+    );
+    await user.type(screen.getByLabelText(/组织 ID/), "acme");
+    await user.type(screen.getByLabelText(/访问令牌/), "test_token");
+    await user.click(
+      screen.getByRole("button", { name: "浏览组织仓库" }),
+    );
+    const list = await screen.findByRole("listbox", { name: "组织仓库列表" });
+    expect(list).toBeInTheDocument();
+    expect(screen.getByText("pay-group/pay-api")).toBeInTheDocument();
+    expect(screen.getByText(/默认分支 main/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("option", { name: /pay-group\/pay-api/ }));
+    expect(screen.getByLabelText(/仓库标识/)).toHaveValue("123456");
+    expect(
+      screen.queryByRole("listbox", { name: "组织仓库列表" }),
+    ).not.toBeInTheDocument();
+  });
+
+  test("TC-256 discover auth-error 就地提示令牌无效且不崩溃", async () => {
+    mockDiscover({ result: "auth-error", message: "bad token" });
+    const user = userEvent.setup();
+    renderWithApp(
+      <RepoBindingForm
+        projectId={1}
+        open
+        onClose={() => undefined}
+        onSaved={() => undefined}
+      />,
+    );
+    await user.type(screen.getByLabelText(/组织 ID/), "acme");
+    await user.type(screen.getByLabelText(/访问令牌/), "bad_token");
+    await user.click(
+      screen.getByRole("button", { name: "浏览组织仓库" }),
+    );
+    expect(await screen.findByText("令牌无效")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("listbox", { name: "组织仓库列表" }),
+    ).not.toBeInTheDocument();
   });
 });
 

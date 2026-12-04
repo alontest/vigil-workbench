@@ -7,16 +7,30 @@ import { Select } from "../../../components/ui/Select";
 import { apiFetch } from "../../../lib/api/client";
 import { isApiError } from "../../../lib/api/errors";
 import { queryKeys } from "../../../lib/api/keys";
-import type { KnowledgeImportResponse } from "../api/types";
+import type {
+  KnowledgeImportResponse,
+  KnowledgePreflightResponse,
+} from "../api/types";
 import { validateKnowledgeFiles } from "../components/KbFileValidationList";
 import { KbImportPanel } from "../components/KbImportPanel";
 import { KbImportReport } from "../components/KbImportReport";
+import { KbPreflightReport } from "../components/KbPreflightReport";
 import { useImportKnowledge } from "../hooks/useImportKnowledge";
+import { usePreflightKnowledge } from "../hooks/usePreflightKnowledge";
 import styles from "../components/knowledge.module.css";
 
 interface ProjectPage {
   items: { projectId: number; name: string }[];
   nextCursor: string | null;
+}
+
+/** 项目、名称或文件任一变化都让已完成的预检失效。 */
+function selectionKey(projectId: string, name: string, files: File[]): string {
+  return [
+    projectId,
+    name.trim(),
+    ...files.map((file) => `${file.name}:${file.size}:${file.lastModified}`),
+  ].join("|");
 }
 
 export function KnowledgeImportPage() {
@@ -26,12 +40,49 @@ export function KnowledgeImportPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [result, setResult] = useState<KnowledgeImportResponse | null>(null);
+  const [preflight, setPreflight] = useState<{
+    key: string;
+    data: KnowledgePreflightResponse;
+  } | null>(null);
   const projectsQuery = useQuery({
     queryKey: queryKeys.projects,
     queryFn: () => apiFetch<ProjectPage>("/projects"),
   });
   const mutation = useImportKnowledge();
+  const preflightMutation = usePreflightKnowledge();
   const validation = validateKnowledgeFiles(files);
+  const currentKey = selectionKey(projectId, name, files);
+  const activePreflight =
+    preflight && preflight.key === currentKey ? preflight.data : null;
+
+  function input() {
+    return {
+      projectId: Number(projectId),
+      name: name.trim() || undefined,
+      files,
+    };
+  }
+
+  function runPreflight() {
+    if (!projectId) {
+      setSubmitError("请选择项目。");
+      return;
+    }
+    if (!validation.canSubmit) {
+      return;
+    }
+    setSubmitError(null);
+    const key = currentKey;
+    preflightMutation.mutate(input(), {
+      onSuccess: (data) => setPreflight({ key, data }),
+      onError: (error) =>
+        setSubmitError(
+          isApiError(error)
+            ? `预检失败：${error.message}（${error.code}）`
+            : "预检失败，请重试。",
+        ),
+    });
+  }
 
   function submit() {
     if (!projectId) {
@@ -41,27 +92,25 @@ export function KnowledgeImportPage() {
     if (!validation.canSubmit) {
       return;
     }
+    if (!activePreflight) {
+      setSubmitError("请先预检。");
+      return;
+    }
     setSubmitError(null);
-    mutation.mutate(
-      {
-        projectId: Number(projectId),
-        name: name.trim() || undefined,
-        files,
-      },
-      {
-        onSuccess: (data) => setResult(data),
-        onError: (error) =>
-          setSubmitError(
-            isApiError(error)
-              ? `${error.message}（${error.code}）`
-              : "导入失败，请重试。",
-          ),
-      },
-    );
+    mutation.mutate(input(), {
+      onSuccess: (data) => setResult(data),
+      onError: (error) =>
+        setSubmitError(
+          isApiError(error)
+            ? `${error.message}（${error.code}）`
+            : "导入失败，请重试。",
+        ),
+    });
   }
 
   function reset() {
     setResult(null);
+    setPreflight(null);
     setFiles([]);
     setName("");
     setSubmitError(null);
@@ -132,12 +181,19 @@ export function KnowledgeImportPage() {
               validation={validation}
               name={name}
               submitting={mutation.isPending}
+              preflighting={preflightMutation.isPending}
+              preflightReady={activePreflight !== null}
               submitError={submitError}
               onNameChange={setName}
               onFilesChange={setFiles}
+              onPreflight={runPreflight}
               onSubmit={submit}
               onCancel={() => setFiles([])}
-            />
+            >
+              {activePreflight ? (
+                <KbPreflightReport preflight={activePreflight} />
+              ) : null}
+            </KbImportPanel>
           </section>
         </div>
       )}

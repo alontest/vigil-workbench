@@ -24,6 +24,17 @@ router = APIRouter(
 )
 
 
+@router.post("/preflight")
+async def preflight_knowledge_base(
+    form: Annotated[KnowledgeImportForm, Form()],
+    files: Annotated[list[UploadFile], File(...)],
+) -> dict[str, object]:
+    service = KnowledgeImportService()
+    return await service.preflight(
+        project_id=form.project_id, name=form.name, files=files
+    )
+
+
 @router.post("", status_code=201, response_model=KnowledgeImportResponse)
 async def import_knowledge_base(
     form: Annotated[KnowledgeImportForm, Form()],
@@ -70,6 +81,11 @@ async def list_knowledge_base_entries(
         limit=limit,
         cursor=decode_cursor(cursor) if cursor else None,
     )
+
+
+@router.get("/{kb_id}/health")
+async def get_knowledge_base_health(kb_id: str) -> dict[str, object]:
+    return await KnowledgeQueryService().get_health(kb_id)
 
 
 @router.get("/{kb_id}")

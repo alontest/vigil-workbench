@@ -45,6 +45,7 @@ def test_tc058_models_match_schema_metadata() -> None:
         "knowledge_base",
         "knowledge_entry",
         "repo_binding",
+        "repo_provider_connection",
         "repo_sync_record",
         "repo_metadata_snapshot",
         "repo_file_read_record",

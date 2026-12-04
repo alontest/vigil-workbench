@@ -11,6 +11,7 @@ from vigil_workbench.api.serialization import to_rfc3339
 from vigil_workbench.api.schemas.repo import (
     RepoBindingCreate,
     RepoConnectionTest,
+    RepoDiscoverInput,
     RepoTokenUpdate,
 )
 from vigil_workbench.services.repos import (
@@ -59,6 +60,7 @@ async def create_repo_binding(
 ) -> dict[str, object]:
     return await binding_service.create_binding(
         project_id=project_id,
+        connection_id=payload.connection_id,
         provider=payload.provider,
         repo_identifier=payload.repo_identifier,
         org_id=payload.org_id,
@@ -68,11 +70,25 @@ async def create_repo_binding(
 
 
 # 静态路径必须排在动态 /{binding_id} 之前。
+@router.post("/repo-bindings/discover")
+async def discover_repositories(
+    payload: RepoDiscoverInput,
+) -> dict[str, object]:
+    return await connectivity_service.discover_repositories(
+        provider=payload.provider,
+        org_id=payload.org_id,
+        api_base_url=payload.api_base_url,
+        token=payload.token,
+        search=payload.search,
+    )
+
+
 @router.post("/repo-bindings/test-connection")
 async def test_connection_unsaved(
     payload: RepoConnectionTest,
 ) -> dict[str, object]:
     result = await connectivity_service.test_unsaved(
+        connection_id=payload.connection_id,
         provider=payload.provider,
         repo_identifier=payload.repo_identifier,
         org_id=payload.org_id,

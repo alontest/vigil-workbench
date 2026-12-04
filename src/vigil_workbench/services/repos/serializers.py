@@ -8,6 +8,7 @@ from vigil_workbench.api.serialization import to_rfc3339
 from vigil_workbench.db.models import (
     RepoBinding,
     RepoMetadataSnapshot,
+    RepoProviderConnection,
     RepoSyncRecord,
 )
 from vigil_workbench.repos.types import (
@@ -36,10 +37,23 @@ def serialize_binding(
     row: RepoBinding,
     *,
     baseline: RepoMetadataSnapshot | None = None,
+    connection: RepoProviderConnection | None = None,
 ) -> dict[str, object]:
+    masked = (
+        connection.token_masked
+        if connection is not None
+        else (row.token_masked or "")
+    )
+    expires_at = (
+        connection.token_expires_at
+        if connection is not None
+        else row.token_expires_at
+    )
     return {
         "bindingId": row.binding_id,
         "projectId": row.project_id,
+        "connectionId": row.connection_id,
+        "connectionName": connection.name if connection is not None else None,
         "provider": row.provider,
         "apiBaseUrl": row.api_base_url,
         "orgId": row.org_id,
@@ -48,8 +62,8 @@ def serialize_binding(
         "repoName": row.repo_name,
         "displayName": row.display_name,
         "defaultBranch": row.default_branch,
-        "tokenMasked": row.token_masked or "",
-        "tokenExpiresAt": to_rfc3339(row.token_expires_at),
+        "tokenMasked": masked,
+        "tokenExpiresAt": to_rfc3339(expires_at),
         "status": row.status,
         "lastVerifiedAt": to_rfc3339(row.last_verified_at),
         "lastVerifyResult": row.last_verify_result,

@@ -1,6 +1,14 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
+    <script>
+      try {
+        var stored = localStorage.getItem("vigil.theme");
+        if (stored === "light" || stored === "dark") {
+          document.documentElement.dataset.theme = stored;
+        }
+      } catch (error) {}
+    </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

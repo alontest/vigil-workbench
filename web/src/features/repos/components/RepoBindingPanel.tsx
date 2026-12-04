@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Button } from "../../../components/ui/Button";
 import { EmptyState, ErrorState } from "../../../components/ui/Feedback";
 import type { RepoBindingSummary } from "../api/types";
@@ -62,13 +62,16 @@ export function RepoBindingPanel({ projectId }: RepoBindingPanelProps) {
               只读取元数据与按需文件内容，不克隆仓库、不建立代码索引。
             </p>
           </div>
-          <Button
-            type="button"
-            onClick={() => setForm({ open: true })}
-            disabled={projectId === null}
-          >
-            + 添加绑定
-          </Button>
+          <div className={styles.actionsInline}>
+            <Link to="/repo-connections">管理平台连接</Link>
+            <Button
+              type="button"
+              onClick={() => setForm({ open: true })}
+              disabled={projectId === null}
+            >
+              + 添加绑定
+            </Button>
+          </div>
         </div>
         <p className={styles.muted}>
           令牌只显示掩码；保存前可先用表单当前值测试，不落库、改字段即失效。
@@ -130,6 +133,7 @@ export function RepoBindingPanel({ projectId }: RepoBindingPanelProps) {
                 projectId={projectId}
                 open
                 initial={form.initial}
+                existingBindings={bindings}
                 onClose={() => setForm({ open: false })}
                 onSaved={() => setForm({ open: false })}
               />
