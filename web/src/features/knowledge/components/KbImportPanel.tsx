@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react";
+import { useState, type DragEvent, type ReactNode } from "react";
 import { Button } from "../../../components/ui/Button";
 import { FormField } from "../../../components/ui/FormField";
 import { Input } from "../../../components/ui/Input";
@@ -13,11 +13,15 @@ export interface KbImportPanelProps {
   validation: SelectionValidation;
   name: string;
   submitting: boolean;
+  preflighting: boolean;
+  preflightReady: boolean;
   submitError?: string | null;
   onNameChange: (name: string) => void;
   onFilesChange: (files: File[]) => void;
+  onPreflight: () => void;
   onSubmit: () => void;
   onCancel: () => void;
+  children?: ReactNode;
 }
 
 export function KbImportPanel({
@@ -25,11 +29,15 @@ export function KbImportPanel({
   validation,
   name,
   submitting,
+  preflighting,
+  preflightReady,
   submitError,
   onNameChange,
   onFilesChange,
+  onPreflight,
   onSubmit,
   onCancel,
+  children,
 }: KbImportPanelProps) {
   const [dragging, setDragging] = useState(false);
 
@@ -79,7 +87,7 @@ export function KbImportPanel({
             multiple
             accept=".json,.md,.markdown"
             aria-label="选择知识库文件"
-            disabled={submitting}
+            disabled={submitting || preflighting}
             style={{ display: "block", margin: "var(--spacing-2) auto 0" }}
             onChange={(event) => {
               addFiles(Array.from(event.target.files ?? []));
@@ -93,7 +101,7 @@ export function KbImportPanel({
         <Input
           value={name}
           maxLength={200}
-          disabled={submitting}
+          disabled={submitting || preflighting}
           onChange={(event) => onNameChange(event.target.value)}
         />
       </FormField>
@@ -106,24 +114,39 @@ export function KbImportPanel({
         }
       />
 
+      {children}
+
       {submitError ? (
         <p className={styles.bannerError} role="alert">
           {submitError}
         </p>
       ) : null}
 
+      {validation.canSubmit && !preflightReady ? (
+        <p className={styles.muted}>请先预检，确认预检报告后再提交导入。</p>
+      ) : null}
+
       <div className={styles.actions}>
         <Button
           type="button"
           variant="ghost"
-          disabled={submitting || files.length === 0}
+          disabled={submitting || preflighting || files.length === 0}
           onClick={onCancel}
         >
           取消
         </Button>
         <Button
           type="button"
-          disabled={!validation.canSubmit || submitting}
+          variant="secondary"
+          disabled={!validation.canSubmit || submitting || preflighting}
+          loading={preflighting}
+          onClick={onPreflight}
+        >
+          预检
+        </Button>
+        <Button
+          type="button"
+          disabled={!validation.canSubmit || submitting || !preflightReady}
           loading={submitting}
           onClick={onSubmit}
         >

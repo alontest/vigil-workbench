@@ -112,6 +112,7 @@ interface ImportMeta {
 export interface ImportReport {
   files?: ImportFileReport[];
   skippedEntries?: SkippedEntry[];
+  skippedByReason?: Record<string, number>;
   unmatchedFiles?: string[];
   duplicateBodies?: DuplicateBody[];
   counts?: ImportCounts;
@@ -123,6 +124,52 @@ export interface ImportReport {
 export interface KnowledgeImportResponse {
   kb: KnowledgeBaseSummary;
   importReport: ImportReport;
+}
+
+export interface PreflightExisting {
+  kbId: string;
+  version: number;
+  entryCount: number;
+}
+
+export interface DiffEntry {
+  code: string;
+  type: EntryType;
+  title: string;
+  previousType?: EntryType | null;
+  typeChanged?: boolean;
+}
+
+export interface PreflightDiff {
+  added: DiffEntry[];
+  changed: DiffEntry[];
+  deleted: DiffEntry[];
+  counts: { added: number; changed: number; deleted: number };
+  truncated: boolean;
+}
+
+export interface DanglingNeighbor {
+  code: string;
+  neighborCode: string;
+}
+
+export interface PreflightReport extends ImportReport {
+  typeCounts: CountsByType;
+  codePaths: { covered: number; total: number; ratio: number };
+  danglingNeighbors: {
+    count: number;
+    truncated: boolean;
+    items: DanglingNeighbor[];
+  };
+}
+
+export interface KnowledgePreflightResponse {
+  projectId: number;
+  name: string;
+  version: number;
+  existing: PreflightExisting | null;
+  report: PreflightReport;
+  diff: PreflightDiff | null;
 }
 
 export interface KnowledgeBaseDetail {

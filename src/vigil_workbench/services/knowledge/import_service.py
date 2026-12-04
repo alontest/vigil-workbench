@@ -37,6 +37,13 @@ from vigil_workbench.knowledge import (
     name_key,
     parse_index,
 )
+from vigil_workbench.knowledge.preflight import (
+    ExistingEntry,
+    code_path_coverage,
+    dangling_neighbors,
+    type_counts,
+    version_diff,
+)
 from vigil_workbench.knowledge.types import BodyMatchResult, ParsedIndex
 from vigil_workbench.services.errors import DomainError
 
@@ -201,6 +208,70 @@ class KnowledgeImportService:
                 self.storage.discard(token)
         raise _name_conflict() from last_conflict
 
+    async def preflight(
+        self,
+        *,
+        project_id: int,
+        name: str | None,
+        files: Sequence[UploadedFile],
+    ) -> dict[str, Any]:
+        """解析并聚合导入结果，只读当前版本做差异；不写库、不写暂存目录。"""
+        kb = self.kb_settings
+        cleaned_name = self._clean_name(name)
+        incoming = await self._read_files(files, kb)
+        index_file = self._index_file(incoming)
+
+        async with self.sessionmaker() as db:
+            if await db.get(ProjectContext, project_id) is None:
+                raise _project_not_found()
+
+        parsed = parse_index(index_file.data, settings=kb)
+        docs = [(item.name, item.data) for item in incoming if not item.is_index]
+        bodies = match_bodies([entry.code for entry in parsed.entries], docs)
+        index_sha256 = hashlib.sha256(index_file.data).hexdigest()
+        derived = derive_name(cleaned_name, parsed.index_meta, index_sha256)
+        key = name_key(derived)
+        total_bytes = sum(len(item.data) for item in incoming)
+        report = {
+            **self._report_base(incoming, parsed, bodies, total_bytes, index_sha256),
+            "typeCounts": type_counts(parsed.entries),
+            "codePaths": code_path_coverage(parsed.entries),
+            "danglingNeighbors": dangling_neighbors(
+                parsed.entries, limit=kb.report_max_items
+            ),
+        }
+
+        async with self.sessionmaker() as db:
+            current = await knowledge_repo.get_current(
+                db, project_id=project_id, name_key=key
+            )
+            if current is None:
+                return {
+                    "projectId": project_id,
+                    "name": derived,
+                    "version": 1,
+                    "existing": None,
+                    "report": report,
+                    "diff": None,
+                }
+            rows = await knowledge_repo.entry_diff_rows(db, current.kb_id)
+            version = current.version + 1
+            existing_payload = {
+                "kbId": current.kb_id,
+                "version": current.version,
+                "entryCount": current.entry_count,
+            }
+
+        existing = [ExistingEntry(*row) for row in rows]
+        return {
+            "projectId": project_id,
+            "name": derived,
+            "version": version,
+            "existing": existing_payload,
+            "report": report,
+            "diff": version_diff(parsed, existing, limit=kb.report_max_items),
+        }
+
     # --- 校验 ---------------------------------------------------------------
 
     def _clean_name(self, name: str | None) -> str | None:
@@ -340,6 +411,7 @@ class KnowledgeImportService:
                 for item in incoming
             ],
             "skippedEntries": skipped,
+            "skippedByReason": dict(parsed.report.skipped_by_reason),
             "unmatchedFiles": list(bodies.unmatched_files),
             "duplicateBodies": [
                 {"code": duplicate.code, "fileName": duplicate.file_name}
@@ -349,7 +421,8 @@ class KnowledgeImportService:
                 "files": len(incoming),
                 "bytes": total_bytes,
                 "entries": len(parsed.entries),
-                "skipped": len(parsed.report.skipped_entries),
+                "skipped": parsed.report.skipped_total
+                or len(parsed.report.skipped_entries),
             },
             "meta": {
                 "fingerprint": index_sha256[:16],

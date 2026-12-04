@@ -24,6 +24,17 @@ router = APIRouter(
 )
 
 
+@router.post("/preflight")
+async def preflight_knowledge_base(
+    form: Annotated[KnowledgeImportForm, Form()],
+    files: Annotated[list[UploadFile], File(...)],
+) -> dict[str, object]:
+    service = KnowledgeImportService()
+    return await service.preflight(
+        project_id=form.project_id, name=form.name, files=files
+    )
+
+
 @router.post("", status_code=201, response_model=KnowledgeImportResponse)
 async def import_knowledge_base(
     form: Annotated[KnowledgeImportForm, Form()],
