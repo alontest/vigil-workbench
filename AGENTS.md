@@ -35,6 +35,7 @@ SQLite 绿 ≠ MySQL 绿。CI 有独立 MySQL job。
 - 唯一性靠可空 `current_flag` / `active_flag`（`'1'` / `NULL`），不用布尔列做唯一键
 - 新建表直接声明 CHECK，不用 `batch_alter_table` 改历史迁移
 - JSON 列用 `sa.JSON`，不建索引
+- 改迁移必须在**空库**上跑一次 MySQL `alembic upgrade head`；CI 的 `mysql-tests` job 是唯一的真库门禁。渲染通过 ≠ 可执行：`1101`（TEXT 带 DEFAULT）、`1553`（索引先于外键被删）这类只有真库才会拒绝
 
 ## 仓库不变量
 
@@ -42,7 +43,7 @@ SQLite 绿 ≠ MySQL 绿。CI 有独立 MySQL job。
 
 | 规则 | 由什么保证 |
 | --- | --- |
-| 迁移与模型必须能渲染成 MySQL 8 可执行 DDL，CHECK 不得引用自增列 | `tests/test_mysql_ddl_rules.py` |
+| 迁移与模型渲染出的 MySQL DDL 中，CHECK 不得引用自增列，TEXT / MEDIUMTEXT / BLOB / JSON 列不得带 DEFAULT（只渲染与静态扫描，不执行 DDL） | `tests/core/test_mysql_ddl_rules.py` |
 | 用例名里的 TC 编号必须登记在 `specs/<spec>/test-verification/tc-map.json` | `tests/test_spec_tc_sync.py` |
 | 新版极简 spec 的 YAML 状态头、`active` 必有 `tasks.md`、`shipped` 必有 commits 且无未勾项 | `tests/test_spec_state_guard.py` |
 
@@ -75,5 +76,5 @@ docs/                  活文档区（不维护人工进度表）；docs/archive
 
 ## 硬约束
 
-- 所有代码改动、构建、git 写操作交给 coding agent（Alma / Hermes / 本地终端）；除非用户明确要求自己动手。
+- 所有代码改动、构建、git 写操作交给 coding agent（主控派发的 Claude Code / Codex worker，或本地终端）；除非用户明确要求自己动手。
 - `specs/` 下的历史阶段产物不修改（保留当时决策痕迹）；废弃命令只在文档顶部加时期说明。
