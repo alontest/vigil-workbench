@@ -8,6 +8,13 @@ and test-case planner can then cite entry codes.
 
 - `kb-import` accepts multipart `projectId` + `name` + files, requires an `index.json` with
   `schema: knowledge/v1`, and returns `201 {kb, importReport}`.
+- `kb-preflight` (`POST /api/v1/knowledge-bases/preflight`, same multipart body) is the dry run behind
+  the import page's 预检 step. It writes nothing and returns `200` with `projectId`, `name`, `version`,
+  `existing` (`null` on first import), `diff` (`null` on first import), and `report`: `counts`,
+  `typeCounts`, `codePaths` (`covered` / `total` / `ratio`) and `danglingNeighbors`.
+- `kb-health` (`GET /api/v1/knowledge-bases/<kbId>/health`) returns `200` with `totalEntries`,
+  `typeDistribution`, `codePathCoverage`, `danglingReferences` and `freshnessDistribution`
+  (`fresh` / `stale` / `unknown`, stale after `VIGIL_KB_STALE_DAYS`, default 30).
 - `kb-list` lists current snapshots, optionally filtered by `projectId` / `includeSuperseded`.
 - `kb-get` and `kb-versions` read one snapshot and its version chain.
 - `kb-entries` searches entries by `type` and `q`, paginated.
@@ -53,9 +60,19 @@ printf '# 支付单\n\n正文内容\n' > "$D/ENT-001.md"
 - **Delete.** `DELETE /api/v1/knowledge-bases/<kbId>` → `204`; both the default list and
   `?includeSuperseded=true` no longer contain it, and the `knowledge_base` / `knowledge_entry` rows are
   gone.
+- **Preflight and health.** `POST /api/v1/knowledge-bases/preflight` with the same multipart body as the
+  import returns the dry-run report; `GET /api/v1/knowledge-bases/<kbId>/health` returns the four health
+  metrics. Both are exercised through the real UI by the live lane below.
 - **Proof.** Save the import response, list, versions, entries, reject and delete outputs, plus
   `SELECT kb_id,project_id,version,status,current_flag FROM knowledge_base`, to
   `.verify/evidence/<run-id>/knowledge-base.txt`.
+
+## Live lane
+
+`cd web && npm run test:e2e:live` builds the SPA, starts a throwaway instance, creates a project and
+imports the fixture at `web/e2e/fixtures/ontology/` through the real UI, then asserts the preflight
+report and the health panel. Evidence lands in `.verify/evidence/<run-id>/` as `preflight.json`,
+`import.json`, `health.json` and `summary.json`; the instance is stopped on exit.
 
 ## Gotchas
 

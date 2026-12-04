@@ -1,0 +1,32 @@
+{
+  "schema": "knowledge/v1",
+  "name": "live-lane 支付域知识库",
+  "entries": [
+    {
+      "id": "ENT-001",
+      "zh_name": "支付单",
+      "zh_definition": "一次支付请求",
+      "code_paths": ["src/pay/order.py"],
+      "neighbors": [{ "id": "TERM-001" }, { "id": "ENT-999" }],
+      "freshness_at": "2099-01-01T00:00:00Z"
+    },
+    {
+      "id": "TERM-001",
+      "zh_name": "收单",
+      "zh_definition": "受理支付请求",
+      "code_paths": ["src/pay/acquire.py"],
+      "neighbors": [{ "id": "ENT-001" }],
+      "freshness_at": "2000-01-01T00:00:00Z"
+    },
+    {
+      "id": "BR-001",
+      "zh_name": "金额校验",
+      "zh_definition": "支付金额必须大于零"
+    },
+    {
+      "id": "API-001",
+      "zh_name": "创建支付",
+      "zh_definition": "创建一笔支付单"
+    }
+  ]
+}
